@@ -89,4 +89,6 @@ struct alloc_shared {
     uint64_t fn_thread_name; /* int sceKernelGetThreadName(uint32_t tid, char *name) */
     uint64_t fn_soc_clock;   /* int sceKernelGetSocClock(uint32_t domains[32]) - [20] = GPU MHz */
     uint64_t fn_soc_power;   /* int sceKernelGetSocPowerConsumption(uint32_t raw[28]) - mW in raw[lane * 3] */
+    uint64_t runtime_game_base; /* ASLR image, supplied by the loader */
+    uint64_t init_in_entry; /* constructors run after runtime_game_base is bound */
 };

@@ -234,7 +234,7 @@ static const struct {
     {0x2afbfc0u, 0x100u, "the upscaler the motion vectors come from"},
     {0x62e8200u, 0xe00u, "the upscaler the motion vectors come from"},
     {0x62eae60u, 0x800u, "the upscaler the motion vectors come from"},
-    {0xe7c5500u, 0x100u, "frame generation's shared data"},
+    {0xe7c5700u, 0x100u, "frame generation's shared data"},
     {0xe7c5600u, 0xa00u, "frame generation's shared data"},
     {0xe7c6000u, VA_EBOOT_END - 0xe7c6000u, "frame generation's shared data"},
 };
@@ -359,12 +359,12 @@ static inline int up_words_hit(uint32_t va, const uint8_t *b, uint32_t len, cons
  * image's bss. An entry whose code points at any of it (or writes into it) is not usable here. The Series S words keep
  * their own rule: that feature steps aside (seriess.inc ss_words_taken; the list's S flag). ps5fg.c checks these
  * numbers against the structs. */
-#define UP_OUR_PUB 0xe7c5500u     /* inputs_report.inc VA_PUB: the upscaler inputs the module publishes ... */
+#define UP_OUR_PUB 0xe7c5700u     /* inputs_report.inc VA_PUB: the upscaler inputs the module publishes ... */
 #define UP_OUR_PUB_LEN 216u       /* ... sizeof(struct pub_view) */
 #define UP_OUR_REG 0xe7c6000u     /* VA_REG_DATA: the launch hook's reg_shared, up to its allocation log's end */
 #define UP_OUR_REG_LEN 0xb00u     /* (m2r/reg_shared.h REG_H2_END): VI-Patch's Gyro aim keeps its state at 0xe7c6b00 */
-#define UP_OUR_ALLOC 0xe7c7000u   /* VA_ALLOC_DATA: the module loader's alloc_shared ... */
-#define UP_OUR_ALLOC_LEN 0x258u   /* ... sizeof(struct alloc_shared) */
+#define UP_OUR_ALLOC 0xe7c5800u   /* VA_ALLOC_DATA: the module loader's alloc_shared ... */
+#define UP_OUR_ALLOC_LEN 0x268u   /* ... sizeof(struct alloc_shared) */
 #define UP_OUR_PROBE 0xe7c7f10u   /* gfxprobe_build.h GPB_SLOT_PTR, GPB_SLOT_CNT: the settings probe's two words */
 /* VI-Patch step 2's first stage: its struct stage_shared, behind Gyro aim's state in the launch hook's data page
  * (THIET-KE-VIPATCH-STEP2.md 2.2; native/m2r/stage_shared.h has the struct) */

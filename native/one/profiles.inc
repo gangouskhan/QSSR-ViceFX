@@ -117,6 +117,7 @@ static void fg_auto_request_drop(const char *why) {
 }
 /* at the payload's start: a requested profile, else the console's built-in one on a console that has no settings */
 static void fg_profiles(int model, uint32_t fw) {
+    if (G6_REDUCED) return;
     char path[128];
     struct stat st;
     for (size_t i = 0; i < FG_PROFILE_N; i++) {

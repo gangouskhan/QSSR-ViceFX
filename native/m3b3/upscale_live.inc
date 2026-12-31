@@ -208,6 +208,7 @@ static void ul_slot10_hook(uint64_t self)
  * re-created the images) - not on the first frame seen */
 static bool ul_apply_before(uint64_t b)
 {
+    if (G6_REDUCED) return false;
     if (!g_ul_ready || b != MV_OBJ_FALLBACK || !mv_plausible(b))
         return false;
     const uint32_t s[4] = {ul_ld32(b, 0x44), ul_ld32(b, 0x48), ul_ld32(b, 0x4c), ul_ld32(b, 0x50)};
@@ -223,6 +224,7 @@ static bool ul_apply_before(uint64_t b)
 /* after the original call: publish when the sizes or the returned image's size changed */
 static void ul_apply_after(uint64_t a, uint64_t b)
 {
+    if (G6_REDUCED) return;
     if (!g_ul_ready || b != MV_OBJ_FALLBACK || !mv_plausible(a) || !mv_plausible(b))
         return;
     const uint64_t obj = *(const volatile uint64_t *)(uintptr_t)a; /* returned[+0] */
@@ -338,6 +340,7 @@ static void ul_hook_out(void)
  * bring-up (ul_install) both call it, whichever comes first does it */
 static void ul_start_native(void)
 {
+    if (G6_REDUCED) return;
     static int done = 0;
     if (__atomic_exchange_n(&done, 1, __ATOMIC_ACQ_REL))
         return;
@@ -361,6 +364,7 @@ static void ul_start_native(void)
  * live (ul_poll) */
 static void ul_install(void)
 {
+    if (G6_REDUCED) return;
     ul_start_native();
     const uint64_t cur = *(volatile uint64_t *)(uintptr_t)UL_SLOT10;
     const uint64_t active = *(volatile uint64_t *)(uintptr_t)MV_ACTIVE_ADDR;
@@ -584,6 +588,7 @@ static uint64_t ul_hz_bytes(uint32_t w, uint32_t h, uint32_t bpp, uint32_t sw)
 }
 static void ul_haze_after_reset(void) /* render thread, after the apply */
 {
+    if (G6_REDUCED) return;
     if (*(const volatile uint8_t *)(uintptr_t)UL_IN_RESET != 0)
         return;
     if (__atomic_load_n(&g_ul_hz_off, __ATOMIC_ACQUIRE)) /* off: nothing written; once removed, a target that changed
@@ -1449,6 +1454,7 @@ static void ul_volres_poll(uint32_t m)
 /* with the live switches (the worker, twice a second) */
 static void ul_poll(void)
 {
+    if (G6_REDUCED) return;
     ul_haze_log();
     __atomic_store_n(&g_ul_hz_off, sw_on(UL_FLAG_NOHAZEFIX), __ATOMIC_RELEASE); /* read here, used by the render thread */
     if (!__atomic_load_n(&g_ul_ready, __ATOMIC_ACQUIRE))

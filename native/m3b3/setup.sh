@@ -129,6 +129,10 @@ echo "#define G6_ZEROCOPY $G6_ZEROCOPY" > /tmp/g6_build_config.h
 # G6_BRINGUP_ONLY=1: module loads + brings up LSFG (76 pipelines) + marker, then returns WITHOUT arming
 # the frame loop - the 13.00 foundation test (run under m2inj-add0, which keeps the picture).
 echo "#define G6_BRINGUP_ONLY ${G6_BRINGUP_ONLY:-0}" >> /tmp/g6_build_config.h
+echo "#define G6_NATIVE_UI ${G6_NATIVE_UI:-0}" >> /tmp/g6_build_config.h
+cp "$M3/native_ui_abi.h" "$M3/native_ui_controls.h" "$M3/native_ui_bridge.inc" /tmp/
+echo "#define G6_REDUCED ${G6_REDUCED:-0}" >> /tmp/g6_build_config.h
+cp "$M3/reduced_policy.h" "$M3/runtime_bootstrap.h" "$M3/runtime_stdio.h" /tmp/
 echo "#define G6_MULTIGEN $G6_MULTIGEN" >> /tmp/g6_build_config.h
 echo "#define G6_LSFG_QUALITY $G6_LSFG_QUALITY" >> /tmp/g6_build_config.h
 echo "#define G6_MVVIEW $G6_MVVIEW" >> /tmp/g6_build_config.h

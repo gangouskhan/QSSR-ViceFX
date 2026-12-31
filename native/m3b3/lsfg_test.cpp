@@ -234,7 +234,16 @@ static void *test_worker(void *arg)
 #include <cstring>
 
 #include "game_build.h"                          /* the game builds known; GB(address of 01.002.001) = its place in the running one */
-#define GAME_BASE          0x400000ull          /* eboot image base (M0a; stable across launches) */
+#include "g6_build_config.h"
+#include "reduced_policy.h"
+#if G6_REDUCED
+#include "runtime_bootstrap.h"
+#include "runtime_stdio.h"
+static uint64_t g_runtime_game_base = 0;
+#define GAME_BASE g_runtime_game_base
+#else
+#define GAME_BASE 0x400000ull
+#endif          /* eboot image base (M0a; stable across launches) */
 /* which build this game is: first of all in this file, before the words below that hold a game address (they are filled
  * in this order). -1: not one we know - module_start then does nothing (the payload does not get this far either) */
 static const int g_gb_found = []() {
@@ -1706,6 +1715,9 @@ extern "C" __attribute__((visibility("default"))) int module_start(long argc, co
     /* The threadblob calls the entry as `entry(s)` (one arg), so the shared struct
      * arrives in rdi = argc, not in rsi = argp. Read it from argc. */
     const struct alloc_shared *sh = (const struct alloc_shared *)(uintptr_t)argc;
+#if G6_REDUCED
+    if (runtime_bootstrap(sh, &g_runtime_game_base) != 0) return -71;
+#endif
 #ifdef G6_HAS_MENU
     g_menu_ash = sh; /* the stats overlay's sensor functions (menu.inc) */
 #endif
@@ -1797,7 +1809,7 @@ extern "C" __attribute__((visibility("default"))) int module_start(long argc, co
 
     /* run the full C runtime init the driver's shader compiler needs (libc env + static ctors) */
     _init_env(nullptr);
-    _init();
+    if (!G6_REDUCED) _init(); /* delegated constructors already ran once */
 
     /* record any driver segfault (PC / SP / fault address) for diagnosis */
     {

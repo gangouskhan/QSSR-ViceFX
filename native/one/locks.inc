@@ -19,6 +19,7 @@
 /* the listing's thread-name field holds 16 characters, so a longer name may be listed cut short: names are compared
  * on their first 16 (the two above still differ there) */
 #define PROC_NAME_CMP 16
+#if !G6_COMBINED_UI
 static void proc_set_name(const char *name) {
     (void)syscall(SYS_thr_set_name, -1, name);
 }
@@ -47,6 +48,7 @@ static int kill_named(const char *name) {
     free(buf);
     return n;
 }
+#endif
 
 /* the start time of a running process, or -1 */
 static long long lock_proc_start(pid_t pid) {

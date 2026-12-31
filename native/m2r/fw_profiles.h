@@ -75,6 +75,15 @@ static const struct fw_profile FW_PROFILES[] = {
      * game's 1440p: 29.96 + 29.8; MOTION (v0.9, GAME TAA 1080p): 30 + 30. Needs SF_POOL_BYTES=0 and the GPU memory
      * -1 GiB game patch (automatic since v0.5). */
     {0x12020000u, "12.02", 1, 0, 4, 12, 0},
+    /* Reduced build target range. Resolve allocator imports on the console; no guessed
+     * library addresses. Hardware validation is still pending for this build. */
+    {0x14000000u, "14.00", 0, 0, 4, 12, 0},
+    {0x14100000u, "14.10", 0, 0, 4, 12, 0},
+    {0x14200000u, "14.20", 0, 0, 4, 12, 0},
+    {0x14220000u, "14.22", 0, 0, 4, 12, 0},
+    {0x14230000u, "14.23", 0, 0, 4, 12, 0},
+    {0x14400000u, "14.40", 0, 0, 4, 12, 0},
+    {0x14420000u, "14.42", 0, 0, 4, 12, 0},
 };
 static const struct fw_profile FW_GENERIC = {0, "unknown", 0, 0, 4, 12, 0};
 

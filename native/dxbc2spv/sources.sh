@@ -11,5 +11,5 @@ D2S_SRCS=(
   "$D2S_VK/libs/vkd3d-common/debug.c" "$D2S_VK/libs/vkd3d-common/error.c"
   "$D2S_VK/libs/vkd3d-common/memory.c" "$D2S_VK/libs/vkd3d-common/utf8.c"
 )
-D2S_CFLAGS="-I$D2S_HERE -I$D2S_VK/include -I$D2S_VK/include/private -I$D2S_VK/libs/vkd3d-shader -DLIBVKD3D_SHADER_SOURCE \
--DHAVE_CONFIG_H -DVKD3D_NO_TRACE_MESSAGES -DVKD3D_NO_DEBUG_MESSAGES -Wno-error"
+D2S_CFLAGS=("-I$D2S_HERE" "-I$D2S_VK/include" "-I$D2S_VK/include/private" "-I$D2S_VK/libs/vkd3d-shader"
+  -DLIBVKD3D_SHADER_SOURCE -DHAVE_CONFIG_H -DVKD3D_NO_TRACE_MESSAGES -DVKD3D_NO_DEBUG_MESSAGES -Wno-error)

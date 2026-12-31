@@ -1172,7 +1172,7 @@ static void tr_tick_body(uint64_t t0)
     /* (5b) T9 Spawn: its step (a Cross above starts it this same tick) */
     tr_spawn_tick(ped, t0, g_tr_tp_phase != 1);
     /* (6) what the page shows: the waypoint, only while the page is open */
-    if (g_menu_open && g_menu_page == MD_TR && tr_bound(TR_BIT(TR_N_IS_WAYPOINT_ACTIVE)))
+    if ((G6_NATIVE_UI || (g_menu_open && g_menu_page == MD_TR)) && tr_bound(TR_BIT(TR_N_IS_WAYPOINT_ACTIVE)))
     {
         tr_native(TR_N_IS_WAYPOINT_ACTIVE, a, r);
         g_tr_wp = (uint32_t)r[0] ? 1 : 0;
@@ -1180,7 +1180,7 @@ static void tr_tick_body(uint64_t t0)
     else
         g_tr_wp = -1;
     /* round 2: in a vehicle, only while VEHICLE is open (Repair and Flip upright greyed on foot, 3.8 rule 5) */
-    if (g_menu_open && g_menu_page == MD_TRV && tr_bound(TR_NEED_VEH))
+    if ((G6_NATIVE_UI || (g_menu_open && g_menu_page == MD_TRV)) && tr_bound(TR_NEED_VEH))
     {
         uint64_t veh[2];
         g_tr_in_veh = tr_veh_of(ped, veh);

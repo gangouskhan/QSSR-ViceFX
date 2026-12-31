@@ -154,6 +154,7 @@ static void one_codemem_read_test(void) {
  * applies codemem_start (a suspect launch from before counts, a firmware or stage change starts afresh), writes it back,
  * picks the mode and sets g_codemem_mode (cave.inc), logs the mode line and reads the test switch. */
 static void one_codemem_pick(void) {
+    if (G6_REDUCED) { g_codemem_mode=VP_CM_OFF; return; }
     const uint32_t fw = kernel_get_fw_version();
     const char *hash = one_stage_hash();
     char txt[CM_FILE_MAX];

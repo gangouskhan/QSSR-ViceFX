@@ -1894,6 +1894,7 @@ static inline bool f4q_shape_odd_now(void)
 /* ================================================================ the game's render thread: memory only */
 static void f4_apply_before(uint64_t b)
 {
+    if (G6_REDUCED) return; /* Do not append commands inside the external upscaler call. */
     g_f4_cb = 0;
     /* F4e, the jitter's phase: the note of the call before this one goes into the ring, complete; then this call's
      * "before" half, while notes are asked for */
@@ -2029,6 +2030,7 @@ static void f4_apply_after(uint64_t a, uint64_t b, bool inputs_ok, bool cut)
         __atomic_store_n(&g_f4_pub.seq, (ps | 1u) + 1u, __ATOMIC_RELEASE);
     }
     __atomic_store_n(&g_f4c.calls, call, __ATOMIC_RELEASE);
+    if (G6_REDUCED) return; /* Descriptor/key publication above is still needed by framegen. */
     const f4_inflight_scope inflight; /* F4e: from here to every way out of this function (see g_f4_inflight) */
     int var = __atomic_load_n(&g_f4_live_var, __ATOMIC_SEQ_CST);
     bool taa = false; /* FILM-TAA: a TAA-film block (FSR4's live word first; the worker never holds both) */
@@ -3097,6 +3099,7 @@ static VkDescriptorSet f4_set(int k, const f4_bind *b, uint32_t nb, uint32_t blo
  * no buffer, no set, the blocks as before */
 static bool f4_dof_wanted(void)
 {
+    if (G6_REDUCED) return false;
     static int w = -1;
     if (w < 0)
     {
@@ -6664,6 +6667,10 @@ static void f4_defer(VkDevice device, VmaAllocator allocator, uint32_t qf)
                 if (!over && V.oh != 2160u && o > n1440)
                     n1440 = o;
             }
+#if G6_REDUCED
+            all=0;
+            n1440=0;
+#endif
             all = (all + margin + 0x1fffffull) & ~0x1fffffull;
             if (n1440)
                 n1440 = (n1440 + margin + 0x1fffffull) & ~0x1fffffull;
@@ -6715,6 +6722,10 @@ static void f4_defer(VkDevice device, VmaAllocator allocator, uint32_t qf)
             if (!over && V.oh != 2160u)
                 need_1440 = one[v] > need_1440 ? one[v] : need_1440;
         }
+#if G6_REDUCED
+        need=need_all=need_1440=0;
+        g_f4n_rest=0; /* No film output images or reconstruction chains. */
+#endif
         need += margin;
         need = (need + 0x1fffffull) & ~0x1fffffull;
         g_f4j_need_all = (need_all + margin + 0x1fffffull) & ~0x1fffffull;
@@ -6842,6 +6853,7 @@ static char g_f4_film_json[32768];
 static wf_entry g_f4_film_list[WF_ID_MAX];
 static void f4_film_poll(void)
 {
+    if (G6_REDUCED) return; /* No film files, metering or LUT selection. */
     /* the WINDYFILM page's picks (wf_menu.h) once the menu has them; before that, the files it keeps them in - only the
      * film and its strength while the files are older than WF_FILES_VER (Fable 12-16, 3g: the rows saved under step
      * 4c's meaning start over at the first look's; the menu's wf_load rewrites them and the version) */
@@ -7852,7 +7864,7 @@ static void f4_poll(void)
         }
     }
     const bool taa = sw_on(UL_FLAG_TAA);
-    __atomic_store_n(&g_f4_flag, !taa ? 0 : sw_on(F4_FLAG_FULL) ? 2 : sw_on(F4_FLAG) ? 1 : 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_f4_flag, G6_REDUCED || !taa ? 0 : sw_on(F4_FLAG_FULL) ? 2 : sw_on(F4_FLAG) ? 1 : 0, __ATOMIC_RELEASE);
     const int jm = sw_on(F4_FLAG_JIT_GAME) ? 1 : sw_on(F4_FLAG_JIT_X) ? 2 : sw_on(F4_FLAG_JIT_Y) ? 3 : 0;
     if (jm != g_f4_jitmode) /* F4e: the FSR4 jitter row changed - the jitter's phase once more (this thread and
                              * f4_build_step, both the worker, are the only writers of the request) */
@@ -7971,11 +7983,11 @@ static void f4_poll(void)
         }
     }
     f4_film_poll(); /* WindyFilm */
-    f4_hm_poll();   /* hdrsdr: the HDR-only trim */
-    f4_dof_poll();  /* Step B - first (G4): the lens bake below keys on its Aperture row */
-    f4_lens_poll(); /* lens Step A */
-    f4_fx_poll();   /* LENSFX */
-    f4_ev_poll();   /* O17: the live exposure */
+    if (!G6_REDUCED) f4_hm_poll();   /* hdrsdr: the HDR-only trim */
+    if (!G6_REDUCED) f4_dof_poll();  /* Step B - first (G4): the lens bake below keys on its Aperture row */
+    if (!G6_REDUCED) f4_lens_poll(); /* lens Step A */
+    if (!G6_REDUCED) f4_fx_poll();   /* LENSFX */
+    if (!G6_REDUCED) f4_ev_poll();   /* O17: the live exposure */
     /* F4j: after each game reset the live path asked for (a new render / output): the kernel's memory and the sizes
      * the game's upscaler holds now - the game's memory at every Output / Render pick, as evidence */
     static uint32_t resets_seen = 0;
@@ -8138,7 +8150,7 @@ static void f4_tick(void)
      * Upscaler mode (the apply hook is in for the session, mvview.inc); FSR4's rules above decide first */
     float fxw[8];
     f4_fx_now(fxw);
-    const bool tw = wd_taa_want(f4_film_word() != 0u, f4_color_now() != 0, g_wd_rows.row,
+    const bool tw = !G6_REDUCED && wd_taa_want(f4_film_word() != 0u, f4_color_now() != 0, g_wd_rows.row,
                                 g_f4.base == 1 ? g_f4.dof_ok : f4_dof_wanted(), f4_lens_bend_word() != 0u, wx_geo(fxw),
                                 wx_vigs(fxw));
     const bool kill = __atomic_load_n(&g_f4_taa_off, __ATOMIC_ACQUIRE) != 0;

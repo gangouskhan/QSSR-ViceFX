@@ -1,99 +1,75 @@
-# Building ps5-mvfg
+# Building QSSR + ViceFX
 
-This is research code for a jailbroken PS5. There is no one-command build: the payload links a PS5 Vulkan driver
-(included here) and is compiled with a PS5 payload SDK and LLVM toolchain that you must supply yourself. This file
-lists every piece, what is in the repo, and the build order.
+The release ELF is the tested combined-r2 build. The complete integration source
+is included in this repository; upstream notices and source are preserved.
 
-## License
+## Offline checks
 
-The PS5 Vulkan driver in `driver/` is **GPL-3.0-or-later**, `Copyright (C) 2026 Mihawk-99`. Because the payload
-links it, the combined work is GPL-3.0 as well; the repo ships under **GPL-3.0-or-later** (see `LICENSE`). Keep the
-per-file `Copyright` / `SPDX-License-Identifier` headers intact in anything you redistribute.
+Use Linux x86-64 with Clang/LLVM, Python 3 and Unicorn 2.1.4:
 
-## What is in the repo
-
-| Part | Where | Notes |
-|---|---|---|
-| The payload (launch hook, loader, module) | `native/` | the code this project is about |
-| PS5 Vulkan driver — source | `driver/*.c`, `driver/*.h`, `driver/Makefile` | 27 files, GPL-3.0 (Mihawk-99). A Mesa-derived Vulkan driver |
-| PS5 Vulkan driver — prebuilt archives | `driver/prebuilt/lib/*.a`, `.../mesa-util/*.o` | ~46 MB; what the module links. Build from `driver/` on firmware 13.00 |
-| LSFG frame-gen backend | `third_party/lsfg-vk/` | GPL-3.0, **third-party** (lsfg-vk + Eden Emulator Project), not this project's code |
-| FSR 3.1 shaders | `native/m3b3/fsr3/` | MIT, adapted from AMD `FidelityFX-SDK` (`native/m3b3/fsr3/README.md`) |
-| VKLoader + VMA | `native/m3b3/vkloader/` | the Vulkan loader shim and AMD VMA (MIT) |
-| ps5-native-tool source | `native/tool/` | the module's SCE link step |
-
-The `mesa-util` objects (`u_thread.o`, `anon_file.o`, `os_file.o`) are compiled from **Mesa** (MIT); the driver is
-derived from Mesa.
-
-## What you must supply
-
-None of these are ours to redistribute — get them from their own sources and point the build at them:
-
-1. **A PS5 payload SDK + LLVM 22**, for the payload (`native/one/build.sh`). It expects
-   `PS5_PAYLOAD_SDK=$HOME/rps5/toolchain/ps5-payload-sdk` and `LLVM_BIN=$HOME/rps5/toolchain/LLVM-22.1.8-Linux-X64/bin`
-   (override both).
-2. **The module toolchain**, for `native/m3b3/build-m3b3c.sh`: a prospero `clang++`/`ld.lld`/`llvm-objcopy` (the
-   scripts default to the `-18` toolchain and `sdk285`; override `CC`, `LLD`, `OBJCOPY`, `PS5_PAYLOAD_SDK`).
-3. **Vulkan headers** (Khronos) at `VULKAN_INC` (default `$HOME/build-328/3rdparty/vulkan/include`). VKLoader + VMA
-   (AMD, MIT) are in the repo (`native/m3b3/vkloader/`), staged by `native/m3b3/setup.sh`.
-4. **Lossless Scaling 3.2.2.0** — your own `Lossless.dll`, for the module's shaders. Put it at the repo root (the
-   module build reads `$LOSSLESS_DLL`, default `<repo>/Lossless.dll`). It is a paid app; it is never committed.
-   The FSR4 build (`toolchain/fsr4/build-f1-wsl.sh`, `G6_FSR4_F4=1`) needs none and leaves it out of the payload
-   (`native/one/build.sh NODLL=1`): its module never reads the DLL.
-
-The **LSFG backend sources** are now in the repo (`third_party/lsfg-vk/`, GPL-3.0, third-party); `setup.sh` uses
-them automatically unless you override `LSFG_REF`.
-
-## Build order
-
-```bash
-# 0. the SCE link tool (needs clang++ with C++20)
-clang++ -O2 -std=c++20 native/tool/*.cpp -lz -o /tmp/g6mod/ps5-native-tool
-
-# 1. the in-game module (links driver/prebuilt by default; set VK to use your own driver build;
-#    G6_FSR3=1 is on by default with G6_MVFG=1 — pass G6_FSR3=0 to omit FSR3)
-G6_MULTIGEN=1 G6_INLINE=1 G6_MVFG=1 bash native/m3b3/build-m3b3c.sh
-
-# 2. the one-file payload (VARIANT=120 or 60; add TESTER=1 and/or DIAG=1 as needed)
-VARIANT=120 bash native/one/build.sh
-
-# base PS5: no 1.25 GiB device-memory pool next to the game (docs/base-ps5-11.40)
-SF_POOL_BYTES=0 TESTER=1 VARIANT=120 bash native/one/build.sh
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-test.txt
+python -B toolchain/test-combined.py
 ```
 
-### Building without the owner's local paths
+These checks need no console or QSSR PRX. They exercise the actual native Trainer
+adapter across pause/resume, menu registration and rollback, memory accounting,
+ASLR initialization, SDK-call synchronization and the QSSR renderer/menu code
+under emulation. They do not prove every hardware configuration works.
 
-`toolchain/` holds a reproducible local setup (tried on Linux with LLVM 23 as the host compiler; the module it builds
-has the same layout and import tables as the one built with LLVM 18, and runs on the console):
+## Payload toolchains
 
-```bash
-bash toolchain/setup.sh                      # downloads the two payload SDKs, makes the AGC link stubs, builds ps5-native-tool
-PS5SX2=/path/to/PS5SX2 bash toolchain/build-all.sh   # module + native/one/ps5-fg-tester.elf
+The payload SDKs, PS5SX2 checkout and local lighting input are build dependencies;
+they are not included in this repository. The build expects:
+
+```text
+TOOLS/
+  sdk285/              module SDK v0.42 plus the AGC link stubs
+  sdk-fw1360-1442/      payload SDK with the pinned updated CRT
+  bin/ps5-native-tool  native/tool/ SCE linker tool
+PS5SX2/                native tooling, headers and Vulkan headers
 ```
 
-`PS5SX2` is a checkout of the PS5SX2 repository (its `ps5/proto/native/tooling`, `ehframe.ld` and Vulkan headers are
-used). `toolchain/env.sh` exports the same settings for running the individual scripts by hand. Without `~/rps5`,
-`native/one/build.sh` uses `toolchain/ps5-payload-sdk` and the host's LLVM by itself.
+The updated CRT revision used in the tested build is
+`dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0` from
+[ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk).
+The earlier [upstream build notes](docs/upstream/VICEFX-BUILD.md) describe the
+module toolchain, Vulkan driver and `toolchain/setup.sh`. The combined build
+uses the updated loader SDK directory above rather than the original loader CRT.
 
-To build only the loader, without the module toolchain, take the module out of an existing payload:
+Supply your own official ViceFX 1.1.2 ELF as the local WINDY NATURAL table input.
+The extractor checks the pinned input SHA-256:
+`cf5eff9bae0304ed0cdcc5754f220e74360007a3027e7c26048a41e4bbafe461`.
+It writes the unchanged table only into isolated temporary staging.
+No QSSR PRX, Lossless.dll or FSR4 model input is used to build this payload.
 
-```bash
-MODULE_FROM=/path/to/ps5-fg-tester.elf VARIANT=120 TESTER=1 bash native/one/build.sh
+```sh
+python3 toolchain/build-native.py --combined --revision r2 \
+  --tools /path/to/TOOLS \
+  --ps5sx2 /path/to/PS5SX2 \
+  --vicefx-release /path/to/ps5-vicefx-1.1.2.elf
+python3 toolchain/audit-native.py --combined --revision r2
 ```
 
-The module build (`build-m3b3c.sh` → `setup.sh` → `build-lsfg.sh`) links the driver from `$VK`. By default `$VK` is
-the owner's local `~/drv-203/ps5vk-133r57b-dbg` if present, otherwise this repo's `driver/prebuilt`. Set `VK` to
-point at a driver you built yourself.
+Output: `dist/ps5-qssr-vicefx-combined-r2-fw1360-1442.elf`. The distributable
+release name is `QSSR-ViceFX-v0.1.0.elf`. Do not reuse the earlier r1 module:
+that would omit the Trainer correction and diagnostic bridge.
 
-## Rebuilding the driver
+The build stages its own temporary source/SDK copies and does not deploy to a
+console. Regenerating the native Settings schema and tests requires a host C++20
+compiler. Binary checksums may differ between rebuilds because of build metadata.
 
-`driver/` is the full driver source. Compiling it into the archives needs its own tree (Mesa build system, the PS5
-graphics compiler, SDK bits) which is large and not included; the prebuilt archives in `driver/prebuilt/` are there
-so you can link the payload without that. If you want to rebuild the driver, start from `driver/Makefile` and the
-Mesa-derived layout.
+## Provenance
 
-## Not included (and why)
+- ViceFX baseline: `2e7394dc9fe2834bf8cfbae1bb8f3dfef949ed46`.
+- VI.QSSR snapshot: `1ac5d6a8145204eecaa59280733b77db186ebcc2` plus the tested
+  b12-sdkmatch1 local changes, included under `native/viqssr/`.
+- Native-menu framework: Leonida EE
+  `385476fa1b106335c94c5f231cd32f56bde9db0c`; retained helper hashes are in
+  `native/leonida/framework-provenance.json`.
 
-- **The SDK / toolchain / Vulkan headers**: third-party or SDK material, not ours to ship.
-- **`Lossless.dll`**: a paid app.
-- **The full driver build tree** (~11 GB) and frame captures: too large and not needed to link the payload.
+`native/viqssr/SOURCE-SNAPSHOT.json` records the original copied source hashes
+before integration edits. Generated adapter headers are included, and the device
+source/build scripts are retained beside them.

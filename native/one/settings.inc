@@ -468,6 +468,7 @@ static void st_note(char *list, size_t cap, const char *name) {
 /* Step 1: a person's edit of settings.txt, applied once. when: for the log ("at the start" / "at the game launch").
  * Returns 1 when the file was not as this payload wrote it (so it is written again), else 0. */
 static int st_apply_edit(const char *when) {
+    if (G6_REDUCED) return 0;
     char txt[200], app[200];
     size_t ln = 0, lo = 0;
     snprintf(txt, sizeof(txt), "%s/settings.txt", ST_DIR);
@@ -719,6 +720,7 @@ static void st_gamegfx_line(void) {
 }
 /* Step 2: settings.txt and settings.applied from what /data holds. say: one line in the log. */
 static void st_write(int say) {
+    if (G6_REDUCED) return;
     char txt[200], app[200];
     snprintf(txt, sizeof(txt), "%s/settings.txt", ST_DIR);
     snprintf(app, sizeof(app), "%s/settings.applied", ST_DIR);

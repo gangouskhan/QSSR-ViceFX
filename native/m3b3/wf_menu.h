@@ -122,7 +122,7 @@ enum
     (WF_CAP_LENS | WF_CAP_DOF | WF_CAP_HALSTR | WF_CAP_INPUT | WF_CAP_MIST | WF_CAP_VIG | WF_CAP_GEO | WF_CAP_EV |     \
      WF_CAP_GRAINHL | WF_CAP_SOFT | (WF_HAVE_LENSPIC ? WF_CAP_LENSPIC : 0u) | (CG_HAVE ? WF_CAP_CARS : 0u))
 #endif
-static uint32_t g_wf_caps = WF_CAPS;
+static uint32_t g_wf_caps = G6_REDUCED ? 0u : WF_CAPS;
 /* Step A's verdict on its own file (fsr4/fsr4_f4.inc f4_lens_poll): -1 not looked yet, 0 no lens can be used (the data
  * file missing or refused: the lens rows grey), 1 yes */
 static volatile int g_wl_live_ok = -1;
@@ -1332,6 +1332,7 @@ static inline int wfd_boostat_x100(const wf_page &g)
  * switch is menu.inc's (tclight.inc), not a pick: nothing here */
 static inline bool wf_press(wf_page &g, int row, int d, bool cross)
 {
+    if (G6_REDUCED && row!=WF_R_LIGHT) return false;
     if (row == WF_R_LENS || row == WF_R_LENSALL || row == WF_R_ANA || row == WF_R_AMT)
         return (g_wf_caps & WF_CAP_LENS) != 0u && wfl_press(g, row, d, cross);
     if (wfd_row(row)) /* the depth of field: by its own state, not the films' */
@@ -1424,6 +1425,10 @@ enum
     WF_NPG
 };
 static const int WF_PAGE_IDS[WF_NPG][MD_MAX_ITEMS + 1] = {
+#if G6_REDUCED
+    {WF_R_LIGHT, -1}, {-1}, {-1}, {-1}, {-1},
+#else
+
     {WF_R_FILM, WF_R_HAL, WF_R_GRAIN, WF_R_LENS, WF_R_ANA, WF_R_STREAK, WF_R_DOF, WF_R_DSCALE, WF_R_LOOK, WF_R_LIGHT,
      -1},                                                                 /* WINDYLIGHTING (Step B: Depth of field, Amount) */
     {WF_R_STR, WF_R_CON, WF_R_HDR, WF_R_EI, WF_R_INPUT, WF_R_HALSTR, WF_R_BLOOM, WF_R_MIST, WF_R_GRAINHL, WF_R_GAUGE, -1}, /* ADVANCED
@@ -1437,6 +1442,7 @@ static const int WF_PAGE_IDS[WF_NPG][MD_MAX_ITEMS + 1] = {
                                    * vignette; O17: Exposure (EV) last (the PC has it on its Picture page) */
     {WF_R_CGPRESET, WF_R_CGMODE, WF_R_CGAMT, WF_R_CGSMOOTH, WF_R_CGFRES, WF_R_CGMETAL, WF_R_CGREACH, -1}, /* ADVANCED · CARS: the PC's
                                    * section Cars in its order */
+#endif
 };
 /* a held Left / Right repeats on the row (THIET-KE-WMENU2.md 6.3): the two lens lists only - 112 lenses go round, any
  * one at most 56 steps away (4 s at 70 ms). The other rows keep one step a press (a held Left on a toggle would flicker) */
@@ -1658,24 +1664,25 @@ static inline int wf_hdr_pct(const wf_page &g)
 {
     return WF_HDR_PCT[g.hdr >= 0 && g.hdr < WF_NHDR ? g.hdr : WF_HDR_DEF];
 }
-static inline void wf_publish(const wf_page &g)
+static inline void wf_publish(const wf_page &source)
 {
-    __atomic_store_n(&g_wf_live_id, g_wf_hold ? 0 : wf_id(g), __ATOMIC_RELEASE); /* a Look holds it: OFF, pick kept */
+    const wf_page &g=source;
+    __atomic_store_n(&g_wf_live_id, G6_REDUCED || g_wf_hold ? 0 : wf_id(g), __ATOMIC_RELEASE); /* a Look holds it: OFF, pick kept */
     __atomic_store_n(&g_wf_live_str, wf_str_pct(g), __ATOMIC_RELEASE);
-    __atomic_store_n(&g_wf_live_con, wf_con_pct(g), __ATOMIC_RELEASE);
-    __atomic_store_n(&g_wf_live_hdr, wf_hdr_pct(g), __ATOMIC_RELEASE);
-    __atomic_store_n(&g_wf_live_ei, g.ei, __ATOMIC_RELEASE);
-    __atomic_store_n(&g_wf_live_grain, g.grain, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_wf_live_con, G6_REDUCED ? WF_CON_PCT_DEF : (wf_con_pct(g)), __ATOMIC_RELEASE);
+    __atomic_store_n(&g_wf_live_hdr, G6_REDUCED ? 100 : (wf_hdr_pct(g)), __ATOMIC_RELEASE);
+    __atomic_store_n(&g_wf_live_ei, G6_REDUCED ? 0 : (g.ei), __ATOMIC_RELEASE);
+    __atomic_store_n(&g_wf_live_grain, G6_REDUCED ? 0 : (g.grain), __ATOMIC_RELEASE);
     __atomic_store_n(&g_wf_live_gauge, g.gauge, __ATOMIC_RELEASE);
-    __atomic_store_n(&g_wf_live_hal, g.hal, __ATOMIC_RELEASE); /* the PC's numbers */
-    __atomic_store_n(&g_wf_live_bloom, g.bloom, __ATOMIC_RELEASE);
-    __atomic_store_n(&g_wf_live_streak, g.streak, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_wf_live_hal, G6_REDUCED ? 0 : (g.hal), __ATOMIC_RELEASE); /* the PC's numbers */
+    __atomic_store_n(&g_wf_live_bloom, G6_REDUCED ? 0 : (g.bloom), __ATOMIC_RELEASE);
+    __atomic_store_n(&g_wf_live_streak, G6_REDUCED ? 0 : (g.streak), __ATOMIC_RELEASE);
     __atomic_store_n(&g_wf_live_sstr, g.sstr, __ATOMIC_RELEASE);
     __atomic_store_n(&g_wf_live_scol, g.scol, __ATOMIC_RELEASE);
     __atomic_store_n(&g_wf_live_halstr, wfx_hstr_pct(g), __ATOMIC_RELEASE); /* the block takes it with WF_CAP_HALSTR */
-    __atomic_store_n(&g_wf_live_input, g.input == 1 ? 1 : 0, __ATOMIC_RELEASE); /* ... this with WF_CAP_INPUT */
-    __atomic_store_n(&g_wf_live_mist, g.mist > 0 && g.mist < WFX_NMIST ? g.mist : 0, __ATOMIC_RELEASE); /* WF_CAP_MIST */
-    __atomic_store_n(&g_wf_live_grainhl, g.grainhl > 0 && g.grainhl < WFX_NGHL ? g.grainhl : 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_wf_live_input, G6_REDUCED ? 0 : (g.input == 1 ? 1 : 0), __ATOMIC_RELEASE); /* ... this with WF_CAP_INPUT */
+    __atomic_store_n(&g_wf_live_mist, G6_REDUCED ? 0 : (g.mist > 0 && g.mist < WFX_NMIST ? g.mist : 0), __ATOMIC_RELEASE); /* WF_CAP_MIST */
+    __atomic_store_n(&g_wf_live_grainhl, G6_REDUCED ? 0 : (g.grainhl > 0 && g.grainhl < WFX_NGHL ? g.grainhl : 0), __ATOMIC_RELEASE);
     const bool lens = (g_wf_caps & WF_CAP_LENS) != 0u;
     __atomic_store_n(&g_wf_live_lens, lens ? wfl_live(g) : 0, __ATOMIC_RELEASE);
     __atomic_store_n(&g_wf_live_ana, WFL_ANA_X100[g.ana >= 0 && g.ana < WFL_NANA ? g.ana : 0], __ATOMIC_RELEASE);
@@ -1703,7 +1710,7 @@ static inline void wf_publish(const wf_page &g)
     for (int k = 0; k < 5; k++)
         __atomic_store_n(&g_wf_live_cg[k], cars ? wfc_x1000(g, WF_R_CGAMT + k) : -1, __ATOMIC_RELEASE);
     __atomic_store_n(&g_wf_live_cgbase, cars ? g.cgbase : 1, __ATOMIC_RELEASE);
-    __atomic_store_n(&g_wf_live_cgask, g.cgask, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_wf_live_cgask, G6_REDUCED ? 0 : (g.cgask), __ATOMIC_RELEASE);
     __atomic_store_n(&g_wf_live_ev, (g_wf_caps & WF_CAP_EV) != 0u ? wfx_ev_x100(g) : 0, __ATOMIC_RELEASE); /* O17 */
     __atomic_add_fetch(&g_wf_live_seq, 1, __ATOMIC_ACQ_REL);
 }

@@ -7,9 +7,9 @@
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/sources.sh"
 O=/tmp/dxbc2spv-host; mkdir -p $O/vma $O/root
-for f in "${D2S_SRCS[@]}" "$D2S_HERE/lsfg_cache.c"; do gcc -O1 -c $D2S_CFLAGS -DLSFG_VFX_ROOT="\"$O/root\"" "$f" -o "$O/$(basename "$f" .c).o"; done
+for f in "${D2S_SRCS[@]}" "$D2S_HERE/lsfg_cache.c"; do gcc -O1 -c "${D2S_CFLAGS[@]}" -DLSFG_VFX_ROOT="\"$O/root\"" "$f" -o "$O/$(basename "$f" .c).o"; done
 if [ -d "${1:-}/dxbc" ]; then
-  gcc -O1 $D2S_CFLAGS -o $O/d2s_test "$D2S_HERE/d2s_test.c" $(ls $O/*.o | grep -v lsfg_cache) -lm -lpthread
+  gcc -O1 "${D2S_CFLAGS[@]}" -o $O/d2s_test "$D2S_HERE/d2s_test.c" $(ls $O/*.o | grep -v lsfg_cache) -lm -lpthread
   $O/d2s_test "$1"
 fi
 if [ -n "${2:-}" ]; then

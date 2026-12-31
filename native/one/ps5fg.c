@@ -43,6 +43,11 @@
 #include "alloc_shared.h"
 #include "game_build.h" /* the game builds known; GB(address of 01.002.001) = its place in the running one */
 #include "proc_write.h"
+#include "../m3b3/reduced_policy.h"
+#include "../leonida/native_host.h"
+#if G6_COMBINED_UI
+#include "../viqssr/src/combined_host.h"
+#endif
 #include "lsfg_cache.h" /* LSFG 3.3 (12-21): the player's DXBC-only Lossless.dll -> a SPIR-V cache (native/dxbc2spv) */
 
 int m2inj_main(void);
@@ -62,7 +67,7 @@ int m3b3c_sbx_sweep(void);
 #define VA_STUB 0x8f6af80u                         /* fallback counting stub in the cave's gap after the reghook blob (0x8f6a000 + 3877 bytes; m2r/build.sh checks it ends before here) */
 #define VA_STUB_PSSR 0x8f6afa0u                    /* PSSR counting stub in the cave's gap */
 #define VA_STUB_END 0x8f6b000u                     /* m3b3c's threadblob starts here */
-#define VA_ALLOC_DATA 0xe7c7000u          /* m3b3c's alloc_shared */
+#define VA_ALLOC_DATA 0xe7c5800u          /* m3b3c's alloc_shared */
 #define VA_EBOOT_END 0xe7c8000u
 #define VA_COUNT (VA_EBOOT_END - 8u)      /* the stub's call counter: the image's last 8 bytes, past both structs */
 #define LOG_PATH "/data/viceFx/ps5-framegen-logs/ps5-fg-loader.txt"
@@ -223,7 +228,16 @@ static void raise_rights(void) {
         (void)kernel_set_ucred_caps(self, caps);
     }
 }
+#if G6_NATIVE_UI
+extern pid_t vfx_native_find_game(void);
+extern const char *vfx_native_title(void);
+#endif
 static pid_t find_game(void) {
+#if G6_NATIVE_UI
+    pid_t pid=vfx_native_find_game();
+    if(pid>0)g_gb_title=gb_title_index(vfx_native_title());
+    return pid;
+#endif
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
     size_t len = 0;
     if (sysctl(mib, 4, NULL, &len, NULL, 0) != 0 || len == 0)
@@ -533,6 +547,9 @@ static int wait_for_world(pid_t pid, uintptr_t base) {
         out("could not point upscaler apply slot(s) at counting stub(s): stopping\n");
         return 0;
     }
+#if G6_COMBINED_UI
+    vfx_combined_hooks_ready(pid);
+#endif
     out("waiting for the game world (counting upscaler calls: fallback=%d PSSR=%d; menus and loading do not call it)...\n",
         hooked[0], hooked[1]);
     uint64_t last = 0, calls = 0;
@@ -559,6 +576,11 @@ static int wait_for_world(pid_t pid, uintptr_t base) {
             out("...still waiting for the world (%d s, upscaler calls so far %lu)\n", (i + 1) * WORLD_SAMPLE_MS / 1000,
                 (unsigned long)calls);
     }
+#if G6_COMBINED_UI
+    /* The main thread owns the native menu write phase. Counters forward to
+     * the original apply until that phase ends, even if menu setup fails. */
+    if(!vfx_combined_wait_menu(pid))return 0;
+#endif
     if (set_ptrs(pid, nh, h_at, r_val, NULL) != 0) {
         out("WARNING: could not put upscaler apply slot(s) back: not loading (mvview would refuse it)\n");
         return 0;
@@ -677,6 +699,7 @@ static void *sensors_loop(void *arg) {
 /* right after a good module load, so the overlay has its readings from the start (a thread: the registration watch
  * below goes on meanwhile) */
 static void sensors_start(pid_t pid) {
+    if (G6_REDUCED) return;
     if (sensors_launcher_running())
         return;
     drop_armed_lock();
@@ -788,12 +811,18 @@ static void report_switches(void) {
 #include "langpack.inc" /* the menu's language pack, to /data for the module */
 #include "vfx_move.inc" /* 12-21: every ViceFX file in /data/viceFx; what older builds left in /data moves there */
 
+#if G6_NATIVE_UI
+int vicefx_native_session(void) {
+#else
 int main(void) {
+#endif
     vfx_move_start(find_game() > 0, "loader"); /* before the first log line: the early marks write to the new folder */
     em_begin(__DATE__ " " __TIME__, 1); /* first: a head line, "alive" each second for 20 s, "exit" at a clean exit */
     (void)mkdir("/data/viceFx", 0777); (void)mkdir("/data/viceFx/ps5-framegen-logs", 0777); /* every log goes here */
     em_mark("proc_set_name");
+#if !G6_COMBINED_UI
     proc_set_name(ONE_PROC_NAME); /* listed (and endable) in a payload manager; how a newer send finds this one */
+#endif
     em_mark("signal");
     signal(SIGPIPE, SIG_IGN); /* a dropped 9021 client must not kill us mid-run */
     em_mark("rename_log");
@@ -824,10 +853,10 @@ int main(void) {
         em_mark("st_write");
         st_write(1);
         em_mark("one_report");
-        one_report(model, mib, fw); /* report.zip: after the settings file, and after the last loader log was kept aside */
+        if (!G6_REDUCED) one_report(model, mib, fw); /* report.zip: after the settings file, and after the last loader log was kept aside */
     }
     em_mark("langpack");
-    langpack_write();
+    if(!G6_NATIVE_UI)langpack_write();
     em_mark("report_switches");
     report_switches();
 #if ONE_TESTER
@@ -838,7 +867,7 @@ int main(void) {
     }
 #endif
     em_mark("lsfg_cache");
-    {
+    if(!G6_REDUCED) {
         /* Lossless Scaling 3.3.0.0's Lossless.dll has LSFG's shaders as DXBC only: translated here once per DLL into
          * /data/viceFx/ps5-lsfg/lsfg-spirv.bin, which the module reads (lossless_dll.cpp). A 3.2.x DLL (own SPIR-V) needs nothing. */
         char dll[256], msg[512];
@@ -862,7 +891,11 @@ int main(void) {
     /* a payload from an earlier send still waiting for the launch: this newer one replaces it (the game is closed,
      * checked above, so it has written nothing into the game yet) */
     em_mark("kill_named");
+#if G6_COMBINED_UI
+    const int killed=0; /* The combined main claims both ports; never replace another process. */
+#else
     const int killed = kill_named(ONE_PROC_NAME);
+#endif
     em_markn("killed", killed);
     if (killed > 0) {
         usleep(300000);
@@ -886,6 +919,12 @@ int main(void) {
     one_codemem_pick(); /* VI-Patch step 2: code memory's mode for this launch, before m2inj writes anything */
 #endif
     em_mark("m2inj_main");
+#if G6_NATIVE_UI
+    m2inj_wait_launch_s=-1; /* Leonida-style persistent launch watcher. */
+#endif
+#if G6_COMBINED_UI
+    vfx_combined_armed();
+#endif
     const int m2 = m2inj_main();
     em_markn("m2inj returned", m2);
     if (m2 == 3) { /* m2inj: no profile - the firmware version could not be read (or a FW_REFUSE_UNKNOWN build) */
@@ -1031,6 +1070,9 @@ int main(void) {
     if (r != 0 && r != 5)
         step("Frame generation did not start.\nClose the game and try again; the log in /data/viceFx/ps5-framegen-logs says why.");
 #if !ONE_60 /* the 30->60 module has no overlay */
+#if G6_NATIVE_UI
+    vfx_native_backend_result(pid,r);
+#endif
     if (r == 0 || r == 5)
         sensors_start(pid);
 #endif
@@ -1038,9 +1080,9 @@ int main(void) {
     if (r == 0 || r == 5)
         trainer_install(pid, base);
     if (r == 0 || r == 5)
-        look_install(pid, base); /* the look tick (ViceTuner port V3): only with /data/viceFx/ps5-fg-look */
+        if (!G6_REDUCED) look_install(pid, base); /* the look tick (ViceTuner port V3): only with /data/viceFx/ps5-fg-look */
     if (r == 0 || r == 5)
-        stab_install(pid, base); /* the settings tab: only with /data/viceFx/ps5-fg-stab */
+        if (!G6_REDUCED) stab_install(pid, base); /* the settings tab: only with /data/viceFx/ps5-fg-stab */
 #endif
 #if !ONE_60 /* the 30->60 module has no apply hook to publish the inputs */
     if (r == 0 || r == 5)
@@ -1051,7 +1093,7 @@ int main(void) {
         watch_registrations(pid, base, "after the module load");
 #if !ONE_60
         trainer_install_poll(); /* F8.5: the Trainer's jump, once the launch has settled */
-        look_install_poll();    /* and the look tick's */
+        if (!G6_REDUCED) look_install_poll();    /* and the look tick's */
 #endif
         sleep_ms(500);
     }
@@ -1067,7 +1109,7 @@ int main(void) {
      * TR_QUIET_WAIT_S) */
     while (trainer_install_pending() || look_install_pending()) {
         trainer_install_poll();
-        look_install_poll();
+        if (!G6_REDUCED) look_install_poll();
         if (trainer_install_pending() || look_install_pending())
             sleep_ms(500);
     }

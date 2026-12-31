@@ -244,6 +244,7 @@ static int sw_add(const char *path, int on)
 /* is the switch (a file or folder) there? */
 static bool sw_on(const char *path)
 {
+    if (G6_REDUCED && !reduced_switch_allowed(path)) return false;
     if (__atomic_load_n(&g_hk_failed, __ATOMIC_ACQUIRE))
     {
         struct stat st;
@@ -262,6 +263,7 @@ static bool sw_on(const char *path)
 /* a cached file's version (sw_stat_ver), changed by an edit; 0 while not there. Call sw_on first (it adds the path). */
 static uint64_t sw_ver(const char *path)
 {
+    if (G6_REDUCED && !reduced_switch_allowed(path)) return 0;
     if (__atomic_load_n(&g_hk_failed, __ATOMIC_ACQUIRE))
     {
         struct stat st;
@@ -273,6 +275,7 @@ static uint64_t sw_ver(const char *path)
 /* set it (a folder) or clear it: at once in the cache, on /data by the housekeeping thread */
 static void sw_set(const char *path, bool on)
 {
+    if (G6_REDUCED && !reduced_switch_allowed(path)) return;
     int i = sw_find(path);
     if (i < 0)
         i = sw_add(path, on ? 1 : 0);
@@ -1212,7 +1215,7 @@ static void poll_live_switches(void)
     const tr_busy_probe busy_probe("the switches poll"); /* F8.5 (trainer.inc): a build in here (LSFG's, FSR3's, MOTION's) marks the launch busy */
     struct stat st;
     menu_poll(); /* the menu's changed values -> the switches read below (they apply at once) */
-    stab_poll(); /* the settings tab (stab.inc): the game's rows <-> the WindyFilm picks, its logs */
+    if (!G6_REDUCED) stab_poll(); /* the settings tab (stab.inc): the game's rows <-> the WindyFilm picks, its logs */
     uint32_t want = g_gens_auto;
     {
         const bool od = !sw_on("/data/viceFx/ps5-fg-off-copy");
@@ -1548,7 +1551,7 @@ static void poll_live_switches(void)
     }
 #if G6_MVVIEW
     mvview_poll();
-    dcbp_poll(); /* dcbprobe: arm on /data/viceFx/ps5-fg-dcbdump, write the dump once captured */
+    if (!G6_REDUCED) dcbp_poll(); /* dcbprobe: arm on /data/viceFx/ps5-fg-dcbdump, write the dump once captured */
 #endif
 #if G6_FSR3
     fsr3_poll(); /* first: mvfg_poll follows its answer in the same poll (FSR3 off -> MOTION at once, never LSFG between) */
@@ -1557,13 +1560,13 @@ static void poll_live_switches(void)
     mvfg_poll();
     post_rcas_poll();
 #endif
-    padhook_poll();
-    cg_poll(); /* cargloss.inc: the glossy-car mode, its tables and copies */
-    antilag_poll();
+    if (!G6_REDUCED) padhook_poll();
+    if (!G6_REDUCED) cg_poll(); /* cargloss.inc: the glossy-car mode, its tables and copies */
+    if (!G6_REDUCED) antilag_poll();
 #if G6_FSR4_F4
     f4_poll();
-    f4k_poll();
-    f4v_poll();
+    if (!G6_REDUCED) f4k_poll();
+    if (!G6_REDUCED) f4v_poll();
 #endif
 }
 

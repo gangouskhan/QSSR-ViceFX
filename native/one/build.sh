@@ -140,13 +140,51 @@ D2S_O="$HERE/d2s-obj"; rm -rf "$D2S_O"; mkdir -p "$D2S_O"
 D2S_OBJS=()
 for f in "${D2S_SRCS[@]}" "$D2S_DIR/lsfg_cache.c"; do
   o="$D2S_O/$(basename "$f" .c).o"
-  "$SDK/bin/prospero-clang" -O2 -w -c $D2S_CFLAGS -o "$o" "$f" 2>&1 | grep -v 'no version information' || true
+  "$SDK/bin/prospero-clang" -O2 -w -c "${D2S_CFLAGS[@]}" -o "$o" "$f" 2>&1 | grep -v 'no version information' || true
   test -s "$o" || { echo "BUILD FAILED: $f"; exit 1; }
   D2S_OBJS+=("$o")
 done
+DEFS="$DEFS -DG6_REDUCED=${G6_REDUCED:-0} -DG6_NATIVE_UI=${G6_NATIVE_UI:-0} -DG6_COMBINED_UI=${G6_COMBINED_UI:-0}"
+NATIVE_OBJS=()
+NATIVE_WRAP=()
+if [ "${G6_NATIVE_UI:-0}" = 1 ]; then
+  LE="$HERE/../leonida"
+  O="$HERE/native-obj"; mkdir -p "$O"
+  if [ "${G6_COMBINED_UI:-0}" = 1 ]; then
+    QS="$HERE/../viqssr"
+    SSL="$QS/third_party/bearssl"
+    QSFLAGS=(-DG6_COMBINED_UI=1 "-DVI_QSSR_BUILD=\"${G6_COMBINED_LABEL:-combined-r2}\"" -I"$QS/src" -I"$SSL/inc" -I"$SSL/src")
+    for unit in "$QS/src/main.c" "$QS/src/combined_host.c" "$SSL/src/hash/sha2small.c" "$SSL/src/codec/dec32be.c" "$SSL/src/codec/enc32be.c"; do
+      object="$O/qs-$(basename "$unit" .c).o"
+      "$SDK/bin/prospero-clang" -O2 -Wall -Wextra -Werror "${QSFLAGS[@]}" -c "$unit" -o "$object"
+      NATIVE_OBJS+=("$object")
+    done
+  else
+    "$SDK/bin/prospero-clang" -O2 -Wall -Wextra -Wno-unused-function -Wno-unused-variable -I"$LE" -c "$LE/startup.c" -o "$O/startup.o"
+    NATIVE_OBJS+=("$O/startup.o")
+  fi
+  "$SDK/bin/prospero-clang" -O2 -Wall -Wextra -Werror -I"$LE" -c "$LE/host_io.c" -o "$O/host_io.o"
+  NATIVE_OBJS+=("$O/host_io.o")
+  while IFS= read -r name; do
+    NATIVE_WRAP+=("-Wl,--wrap=$name")
+  done < <(python3 -c 'import pathlib,re,sys; print("\n".join(re.findall(r"^VFX_HOST_IO\([^,]+,([A-Za-z_][A-Za-z0-9_]*)",pathlib.Path(sys.argv[1]).read_text(),re.M)))' "$LE/host_io_api.inc")
+  for game in 01.002.001 01.003.001; do
+    supported=0
+    if [ "$game" = 01.002.001 ]; then supported=1; fi
+    if [ "${G6_COMBINED_UI:-0}" = 1 ]; then
+      "$SDK/bin/prospero-clang" -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
+        "${QSFLAGS[@]}" -DNATIVE_BACKEND_SUPPORTED="$supported" -I"$QS/src/game/$game" -I"$QS/src/obj/$game" \
+        -I"$LE" -I"$LE/menu_adapter" -I"$LE/generated/$game" -c "$QS/src/core.c" -o "$O/$game.o"
+    else
+      "$SDK/bin/prospero-clang" -O2 -Wall -Wextra -Wno-unused-function -Wno-unused-variable \
+        -DNATIVE_BACKEND_SUPPORTED="$supported" -I"$LE" -I"$LE/menu_adapter" -I"$LE/game/$game" -I"$LE/generated/$game" -c "$LE/core.c" -o "$O/$game.o"
+    fi
+    NATIVE_OBJS+=("$O/$game.o")
+  done
+fi
 "$SDK/bin/prospero-clang" -Wall -Wextra -Werror -O2 $DEFS -I"$M2R" -I"$M3" -I"$M2" -I"$D2S_DIR" \
   -DLANG_ZH_BIN="\"$M3/lang/zh-Hans.bin\"" -o "$HERE/$OUT" \
-  "$HERE/ps5fg.c" "$HERE/part_m2inj.c" "$HERE/part_m3b3c.c" "$VKO" ${DLLO[@]+"${DLLO[@]}"} "${D2S_OBJS[@]}" \
+  "$HERE/ps5fg.c" "$HERE/part_m2inj.c" "$HERE/part_m3b3c.c" "$VKO" ${DLLO[@]+"${DLLO[@]}"} "${D2S_OBJS[@]}" "${NATIVE_OBJS[@]}" "${NATIVE_WRAP[@]}" \
   2>&1 | grep -v 'no version information' || true
 test -s "$HERE/$OUT" || { echo "BUILD FAILED: $OUT"; exit 1; }
 if [ "$NODLL" = 1 ] && grep -aqF 'This program cannot be run in DOS mode' "$HERE/$OUT"; then

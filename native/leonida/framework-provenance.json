@@ -1,0 +1,12 @@
+{
+  "upstream_commit": "385476fa1b106335c94c5f231cd32f56bde9db0c",
+  "tab_base_sha256": "722e6694b60bdef94e870ff89430d4f3032ce6e0caa04fa9a3fa64f7fd32a66f",
+  "functions": {
+    "static int apply_group(": "8c26e4dc0ceb66fb9daed41ff2b1e53d8ee1760c97027862d4481b22dcb210ee",
+    "static int tab_area(": "405edaf2ada155c841c6e9b618fb6387d3cb9bd9b1f652a4b906058141ca38e6",
+    "static void tab_here(": "a10ef92eba76b469adcacf7f38f7674ffed27a1ff8f845f4031b6fb583d17368"
+  },
+  "group_state_change": "custom radio exception omitted; native-menu branch unchanged",
+  "timecycle_count_01002001": "0xD797178",
+  "timecycle_count_01003001": "0xD6B2BC8"
+}

@@ -168,7 +168,7 @@ static void tc_load(void)
     /* hotfix 1.0.1 (owner 12-20): while the film rows' files are older than WF_FILES_VER 4 (wf_film.h; menu_install runs
      * this before wf_load, which writes the version once the rows are written), the row starts at NH9iG - unless the
      * crash guard just took it away */
-    const bool hf101 = !so.why && wf_read_num(WF_FILE_VER, 0) < WF_FILES_VER;
+    const bool hf101 = !G6_REDUCED && !so.why && wf_read_num(WF_FILE_VER, 0) < WF_FILES_VER;
     if (hf101 && !g_tc_want)
     {
         g_tc_want = 1;

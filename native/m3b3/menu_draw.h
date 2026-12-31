@@ -11,6 +11,7 @@
  * The design follows the approved mock-up (a neon panel: magenta -> violet -> cyan border, glowing selection, pills).
  * Text: DejaVu Sans (menu_font.h, gen_menu_font.py; license third_party/dejavu-fonts/LICENSE). */
 #pragma once
+#include "reduced_policy.h"
 #include <immintrin.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -977,6 +978,14 @@ static void md_page_set(int page, const int *ids, int n, const md_state &s)
  * LSFG in SDR, LSFG's rows show with LSFG, "LSFG in HDR" in HDR only) */
 static void md_build_pages(const md_state &s)
 {
+    if (G6_REDUCED) {
+        for (int i=0;i<MD_PAGES;i++) g_md_rcount[i]=0;
+        static const int main[]={IT_MODE,IT_F4FG,IT_FGMULT,IT_GEN,IT_TUNING,IT_MENUKEY};
+        static const int tune[]={IT_HUD,IT_UIMASK,IT_SCENE,IT_GUARD};
+        md_page_set(0,main,sizeof(main)/sizeof(main[0]),s);
+        md_page_set(1,tune,sizeof(tune)/sizeof(tune[0]),s);
+        return;
+    }
 #if G6_FSR4_F4
     /* F4i: an FSR4 build's Frame gen row (MOTION beside FSR4, next launch); F4s step 4: the Generator row under it -
      * MOTION / FSR3, live */
@@ -1672,6 +1681,9 @@ struct md_view
 #include "wf_menu.h" /* the WINDYFILM page's rows (WindyFilm step 4) */
 static inline const md_item *md_page_items(int page, int *count)
 {
+    if (G6_REDUCED && page!=0 && page!=1 && page!=MD_WF && page!=MD_TR && !MD_TR_IS_SUB(page)) {
+        *count=0; return g_md_rows[0];
+    }
     if (wf_pg_of(page) >= 0)
     {
         /* the WindyFilm pages (wf_menu.h): built by md_build_wf_page (menu.inc wf_load, every press, wf_light_poll) */

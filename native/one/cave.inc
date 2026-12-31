@@ -128,6 +128,13 @@ static int one_cave_compute(pid_t pid, uintptr_t base) {
     g_cl_pad = pad;
     const int nk = cl_known_present(area, pad, extra, (int)CL_NKNOWN, who);
     int ne = nk;
+#if G6_NATIVE_UI
+    if(ne<CL_MAX_EXTRA)extra[ne++]=(struct cl_range){0x8f69380u,0x80u};
+#endif
+    if (G6_REDUCED && ne < CL_MAX_EXTRA) {
+        extra[ne++] = (struct cl_range){0x8f6a600u, 0x1100u};
+        out("code area: kept clear for standalone VI.QSSR: %#x..%#x\n", GB(0x8f6a600u), GB(0x8f6b700u));
+    }
     {
         static uint32_t va[CL_MAX_EXTRA], len[CL_MAX_EXTRA];
         const int nx = up_written_ranges(va, len, CL_MAX_EXTRA - ne, CL_LO, CL_HI);

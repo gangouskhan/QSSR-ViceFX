@@ -100,7 +100,7 @@ __attribute__((section(".text.thread"), used)) void *a_thread(void *arg) {
     if (s->blob_ready && s->alloc_base) {
         /* run the module's C++ static initializers (init_array) before its entry */
         const uint64_t *ia = (const uint64_t *)(uintptr_t)s->init_array_addr;
-        for (uint64_t i = 0; i < s->init_array_count; i++)
+        for (uint64_t i = 0; !s->init_in_entry && i < s->init_array_count; i++)
             if (ia && ia[i])
                 ((void (*)(void))(uintptr_t)ia[i])();
         s->call_result = (int64_t)((loaded_t)(uintptr_t)(s->alloc_base + s->entry_offset))(s);

@@ -51,8 +51,8 @@ static uint64_t g_mv_in[22];
 static volatile uint64_t g_mv_cuts = 0, g_mv_cuts_flag = 0, g_mv_cuts_fov = 0;
 
 /* the inputs, published for the loader (ps5fg.c reads them from outside the game, where chasing an unknown pointer
- * cannot fault): the free .bss after m4b's probe data (item 44: 0xe7c5500..0xe7c6000, unused since) */
-#define MV_PUB_ADDR (GAME_BASE + GB(0xe7c5500ull))
+ * cannot fault): the free .bss after m4b's probe data (item 44: 0xe7c5700..0xe7c6000, unused since) */
+#define MV_PUB_ADDR (GAME_BASE + GB(0xe7c5700ull))
 #define MV_PUB_MAGIC 0x3142555056554d47ull /* "GMUVPUB1" */
 struct mv_pub
 {
@@ -675,9 +675,9 @@ static void mvview_poll(void)
         }
     }
     g_mv_ui_flag_seen = ui_want;
-    cal_poll();
+    if (!G6_REDUCED) cal_poll();
     ul_poll(); /* upscale_live.inc */
-    lod_bias_poll(); /* lod_bias.inc */
+    if (!G6_REDUCED) lod_bias_poll(); /* lod_bias.inc */
     uimo_poll();
 }
 

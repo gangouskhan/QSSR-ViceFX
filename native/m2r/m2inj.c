@@ -108,7 +108,16 @@ static void raise_rights(void) {
         (void)kernel_set_ucred_caps(self, caps);
     }
 }
+#if G6_NATIVE_UI
+extern pid_t vfx_native_find_game(void);
+extern const char *vfx_native_title(void);
+#endif
 static pid_t find_game(void) {
+#if G6_NATIVE_UI
+    pid_t pid=vfx_native_find_game();
+    if(pid>0)g_gb_title=gb_title_index(vfx_native_title());
+    return pid;
+#endif
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
     size_t len = 0;
     if (sysctl(mib, 4, NULL, &len, NULL, 0) != 0 || len == 0)

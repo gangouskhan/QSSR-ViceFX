@@ -1,3 +1,5 @@
+> This is the upstream ViceFX documentation. For this combined fork, see [README.md](README.md).
+
 <p align="right"><a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="docs/guide/user-guide.vi.pdf">Hướng dẫn PDF</a></p>
 
 <p align="center">

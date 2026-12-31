@@ -1,0 +1,6 @@
+/src/obj/*
+!/src/obj/01.002.001/
+!/src/obj/01.003.001/
+/src/obj/*/*
+!/src/obj/*/*.h
+!/src/obj/*/*.ld

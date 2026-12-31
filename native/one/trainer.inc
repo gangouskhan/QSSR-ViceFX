@@ -95,7 +95,7 @@ static void trainer_install(pid_t pid, uintptr_t base) {
         return;
     }
     const int anchor_b = stat("/data/viceFx/ps5-fg-tr-anchor-b", &st) == 0;
-    if (base != 0x400000u) {
+    if (!G6_REDUCED && base != 0x400000u) {
         out("trainer: the game is at %#lx, not 0x400000: no script tick\n", (unsigned long)base);
         return;
     }

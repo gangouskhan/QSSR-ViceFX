@@ -22,6 +22,7 @@
 #include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
+#include "reduced_policy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,7 +64,7 @@ extern const unsigned char _binary_lossless_bin_end[];
 #define VA_SF_GOT 0xa3eb6c0u
 #define VA_CAVE 0x8f6b000u
 #define VA_CAVE_END 0x8f6c000u
-#define VA_DATA 0xe7c7000u
+#define VA_DATA 0xe7c5800u
 #define VA_REG_DATA 0xe7c6000u /* the reghook's reg_shared (m2r), for the pre-allocated module region */
 #define VA_EBOOT_END 0xe7c8000u
 #define THREAD_ENTRY_OFF 0x400u
@@ -236,7 +237,16 @@ int m3b3c_sbx_sweep(void) {
     }
     return n;
 }
+#if G6_NATIVE_UI
+extern pid_t vfx_native_find_game(void);
+extern const char *vfx_native_title(void);
+#endif
 static pid_t find_game(void) {
+#if G6_NATIVE_UI
+    pid_t pid=vfx_native_find_game();
+    if(pid>0)g_gb_title=gb_title_index(vfx_native_title());
+    return pid;
+#endif
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
     size_t len = 0;
     if (sysctl(mib, 4, NULL, &len, NULL, 0) != 0 || len == 0)
@@ -578,6 +588,11 @@ dyn_done:
     s.fn_thread_name = lib_sym(pid, kl, 3, "sceKernelGetThreadName");
     s.fn_soc_clock = lib_sym(pid, kl, 3, "sceKernelGetSocClock");
     s.fn_soc_power = lib_sym(pid, kl, 3, "sceKernelGetSocPowerConsumption");
+#if G6_REDUCED
+    s.runtime_game_base = base;
+    s.init_in_entry = 1;
+    out("Reduced ViceFX: ASLR base %#lx; constructors delegated to entry\n", (unsigned long)base);
+#endif
     out("  stats sensors: cpu temp %#lx soc temp %#lx fan %#lx cpu usage %#lx thread name %#lx soc clock %#lx "
         "soc power %#lx\n",
         (unsigned long)s.fn_cpu_temp, (unsigned long)s.fn_soc_temp, (unsigned long)s.fn_fan_duty,

@@ -136,6 +136,7 @@ static void gp_pssr_restore(pid_t pid, uintptr_t base) {
 }
 
 static int gp_on(const char *id) {
+    if (G6_REDUCED && !reduced_patch_allowed(id)) return 0;
     char p[96];
     snprintf(p, sizeof(p), "/data/viceFx/ps5-fg-patch-%s", id);
     struct stat st;
@@ -452,6 +453,9 @@ static void st_at_game_launch(void); /* settings.inc: a settings.txt edited whil
 
 /* 0: the game's code is not readable yet (call again); 1: done (applied, skipped or nothing switched on); -1: not a game
  * build this payload knows (gb_pick said so) */
+#if G6_NATIVE_UI
+#include "native_budget.inc"
+#endif
 int one_patch_game(int pid);
 int one_patch_game(int pid) {
     const uintptr_t base = (uintptr_t)kernel_dynlib_mapbase_addr(pid, 0);
@@ -463,13 +467,20 @@ int one_patch_game(int pid) {
     static int loaded_for; /* the players' files: read once for a game process */
     if (loaded_for != pid) {
         st_at_game_launch(); /* before any switch is read for this game process */
-        up_load();
-        gp_list_presets();
+        if (!G6_REDUCED) up_load();
+        if (!G6_REDUCED) gp_list_presets();
         loaded_for = pid;
     }
     int want[GP_COUNT], n = 0, fps = 0, fov = 0;
     int64_t dms_mib = 0;
     const int model = gp_model(&dms_mib);
+    int native_memory=2;
+#if G6_NATIVE_UI
+    if(model==GP_MODEL_BASE) {
+        native_memory=native_qssr_budget((pid_t)pid,base);
+        if(native_memory<=0)return native_memory;
+    }
+#endif
     const int keep = gp_keep_pssr();
     static int said; /* this can run more than once for one launch (0 = not readable yet): say it once */
     /* PSSR ON: whether PSSR can really be live decides "PSSR off" and the GPU memory below (read-only here) */
@@ -615,6 +626,8 @@ int one_patch_game(int pid) {
                 out("game patches: \"%s\" is not there for build %s yet - not applied\n", GP_NOW[i].name, gb_version());
             want[i] = 0;
         }
+        if (G6_REDUCED && !reduced_patch_allowed(id)) want[i]=0;
+        if (G6_NATIVE_UI && native_memory==1 && !strcmp(id,"gpumem")) want[i]=0;
         n += want[i];
     }
     /* 120 Hz FORCED (the menu) with no frame-rate patch: as shipped the game moves its world on by a fixed step per
@@ -644,16 +657,16 @@ int one_patch_game(int pid) {
         ss_say_switches(model);
     }
     said = 1;
-    const int restore = pssr == GP_PSSR_RESTORE;
-    const int res_prof = gp_res_profile_want();
-    const int gfxtab = gt_wanted(); /* gfxtab.inc: the Graphics settings tab, written last (its code goes around the rest) */
-    const int gfxprobe = gpb_wanted(); /* gfxprobe.inc (F4z): the graphics settings probe, after the tab */
+    const int restore = !G6_REDUCED && pssr == GP_PSSR_RESTORE;
+    const int res_prof = G6_REDUCED ? 0 : gp_res_profile_want();
+    const int gfxtab = !G6_REDUCED && gt_wanted(); /* gfxtab.inc: the Graphics settings tab, written last (its code goes around the rest) */
+    const int gfxprobe = !G6_REDUCED && gpb_wanted(); /* gfxprobe.inc (F4z): the graphics settings probe, after the tab */
     int ss_level, ss_allow, ss_page; /* seriess.inc (F4z2): the Series S settings, after the probe */
-    const int seriess = ss_wanted(model, &ss_level, &ss_allow, &ss_page), keytest = ss_keytest_wanted();
+    const int seriess = !G6_REDUCED && ss_wanted(model, &ss_level, &ss_allow, &ss_page), keytest = !G6_REDUCED && ss_keytest_wanted();
     if (!n && !restore && !res_prof && !up_want && !gfxtab && !gfxprobe && !seriess && !keytest) {
         out("game patches: none switched on\n");
         up_snapshot_padding((pid_t)pid, base); /* if readable yet: the VI-Patch list's #taken */
-        up_write_lists();
+        if (!G6_REDUCED) up_write_lists();
         return 1;
     }
     uint8_t cur[512]; /* a line of a game patch at a time (the Field of view's code: 302 bytes) */
@@ -736,7 +749,7 @@ int one_patch_game(int pid) {
         gp_apply_res_profile((pid_t)pid, base, res_prof, keep_pssr, gp_res_upscale_want(), &applied, done,
                              sizeof(done));
     }
-    up_apply((pid_t)pid, base, want);
+    if (!G6_REDUCED) up_apply((pid_t)pid, base, want);
     if (gfxtab)
         gt_apply((pid_t)pid, base);
     if (gfxprobe)
@@ -753,6 +766,6 @@ int one_patch_game(int pid) {
                 break;
         }
     out("game patches: %d applied%s%s\n", applied, applied ? ": " : "", done);
-    up_write_lists();
+    if (!G6_REDUCED) up_write_lists();
     return 1;
 }

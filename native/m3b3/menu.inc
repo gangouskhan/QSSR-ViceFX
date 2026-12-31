@@ -150,6 +150,7 @@ static void flag_set(const char *name, bool on)
  * /data/viceFx/ps5-fg-film-id | -str | -ei; then the page's rows and what the FSR4 block takes */
 static int wf_read_num(const char *path, int def)
 {
+    if (G6_REDUCED && !reduced_switch_allowed(path)) return def;
     char t[16] = "";
     const int fd = open(path, O_RDONLY);
     if (fd < 0)
@@ -179,6 +180,14 @@ static ssize_t wf_read_all(const char *path, char *buf, size_t cap)
 static char g_wfl_tsv[32768]; /* list.tsv, then short.tsv (wf_load, the worker) */
 static void wf_load(bool first)
 {
+    if (G6_REDUCED) {
+        mpad_lock();
+        g_wf.n=0;
+        wf_publish(g_wf);
+        md_build_wf_page(g_wf);
+        mpad_unlock();
+        return;
+    }
     int n = 0;
     ssize_t got = 0;
     const int fd = open("/data/viceFx/ps5-fg-film/films.json", O_RDONLY);
@@ -439,6 +448,7 @@ static void wf_load(bool first)
 }
 static bool wf_write_num(const char *path, int v)
 {
+    if (G6_REDUCED && !reduced_switch_allowed(path)) return true;
     char t[16];
     const int len = snprintf(t, sizeof(t), "%d\n", v);
     const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0777);
@@ -450,6 +460,7 @@ static bool wf_write_num(const char *path, int v)
 /* the worker, twice a second: the picks to their files (the last one wins), films.json again on a request */
 static void wf_poll(void)
 {
+    if (G6_REDUCED) return;
     const uint32_t rq = __atomic_load_n(&g_wf_reload, __ATOMIC_ACQUIRE);
     static uint32_t rq_done = 0;
     if (rq != rq_done)
@@ -3620,15 +3631,28 @@ static void menu_status(uint64_t real_flips, uint64_t gen_shown)
 
 /* the worker thread, once: hook the pad (the .got is RELRO: lifted for the store, as for SetFlip), start the menu
  * thread */
+#if G6_NATIVE_UI
+#include "native_ui_bridge.inc"
+#endif
 alignas(0x4000) static uint8_t g_menu_stack[256u * 1024u];
 static bool g_menu_facts_hdr = false, g_menu_facts_120 = false;
 static void menu_install(void)
 {
+#if G6_NATIVE_UI
+    tc_load();tr_publish();native_disable_world();
+    const int64_t native_dms=sceKernelGetDirectMemorySize();
+    g_menu_dms_mib=native_dms>>20;
+    g_menu_model=native_dms<(INT64_C(8)<<30)?0:native_dms<(INT64_C(13056)<<20)?1:2;
+    menu_read_values();menu_refresh();wf_light_poll();
+    flog("/data/viceFx/ps5-framegen-logs/ps5-worker.txt","ViceFX Native: backend ready for native Settings; overlay and pad hook absent\n");
+    return;
+#endif
     tc_load();    /* the lighting switch (tclight.inc): its table against the game's var table, the row from its
                    * switch - before tr_publish, whose WORLD page shows the row */
     tr_publish(); /* the Trainer (trainer.inc): its tick's addresses for the payload, the slots, the page's rows */
-    lk_load();    /* LOOK & WORLD (menu_lk.inc): its values from the switches, the page's rows */
-    wf_load(true); /* WINDYFILM (wf_menu.h): films.json and the picks; the FSR4 block takes them from here on */
+    if (!G6_REDUCED) lk_load();    /* LOOK & WORLD (menu_lk.inc): its values from the switches, the page's rows */
+    wf_load(true);
+    if (G6_REDUCED) wf_light_poll(); /* WINDYFILM (wf_menu.h): films.json and the picks; the FSR4 block takes them from here on */
     const int64_t dms = sceKernelGetDirectMemorySize();
     g_menu_dms_mib = dms >> 20;
     g_menu_model = dms < (INT64_C(8) << 30) ? 0 : dms < (INT64_C(13056) << 20) ? 1 : 2; /* as native/one/patches.inc */
@@ -3655,7 +3679,7 @@ static void menu_install(void)
         flog("/data/viceFx/ps5-framegen-logs/ps5-worker.txt", "menu: the Pro's TAA mode - GAME TAA and the 720p render switched on\n");
     }
 #endif
-    mgg_start(); /* F4z2 part B: this launch's switches, before the menu writes any, and the own choices' file */
+    if (!G6_REDUCED) mgg_start(); /* F4z2 part B: this launch's switches, before the menu writes any, and the own choices' file */
     menu_read_switches();
     if (flag_on("color-subtle") || flag_on("color-vivid") || flag_on("color-cinema")) /* WMENU3 L1, before any frame */
     {
@@ -3734,15 +3758,19 @@ static void menu_install(void)
 /* the worker (poll_live_switches, twice a second): write changed values to the switches; log opening / closing */
 static void menu_poll(void)
 {
+#if G6_NATIVE_UI
+    native_disable_world();tr_poll();tc_poll();wf_light_poll();native_ui_poll();
+    return;
+#endif
     tr_poll(); /* the Trainer (trainer.inc): the clock words, the tick's commands and log, its page */
-    lk_poll(); /* LOOK & WORLD (menu_lk.inc): its switches */
+    if (!G6_REDUCED) lk_poll(); /* LOOK & WORLD (menu_lk.inc): its switches */
     tc_poll(); /* the lighting switch (tclight.inc): a press at once, else a look every 5 s (writes when the row asks) */
     wf_poll(); /* WINDYFILM (wf_menu.h): the picks to their files; films.json again when the page opened without it */
-    fov_live(); /* V1 + lensview #17: the view code's live word, at once while the code is in (every poll: the lens's
+    if (!G6_REDUCED) fov_live(); /* V1 + lensview #17: the view code's live word, at once while the code is in (every poll: the lens's
                  * own view follows the lens and its row without a menu press) */
-    wfx_fov_publish(); /* LENSFX: the Field of view row's percent, for natural vignetting */
+    if (!G6_REDUCED) wfx_fov_publish(); /* LENSFX: the Field of view row's percent, for natural vignetting */
     wf_light_poll(); /* WINDYLIGHTING's Lighting row: tclight.inc's state after tc_poll's look */
-    cg_row_poll();   /* ADVANCED · CARS's Glossy cars row: the worker's mode (cargloss.inc) */
+    if (!G6_REDUCED) cg_row_poll();   /* ADVANCED · CARS's Glossy cars row: the worker's mode (cargloss.inc) */
     const bool open = g_menu_open;
     if (!g_menu_pad_logged && g_menu_install_t && TSC_NS(g_menu_install_t, tsc()) > 20000000000ull)
     {
