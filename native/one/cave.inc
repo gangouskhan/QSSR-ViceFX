@@ -14,6 +14,9 @@
  * With no room for the pieces of TRIAL or PROVEN but room for step 1's, code memory is not used at this launch
  * (g_codemem_mode becomes OFF), so step 2 never costs a launch that step 1 would have started. */
 #include "cave_layout.h"
+#ifndef G6_REDUCED
+#define G6_REDUCED 0
+#endif
 #include "vp_room.h" /* the needed pieces, their order and usual places, the sizes by mode */
 
 unsigned one_reghook_len(void);    /* part_m2inj.c */
