@@ -25,8 +25,7 @@ are frame-generation choices; QSSR is the upscaler.
 | Console | Base PS5 |
 | Game | GTA VI **01.002.001 / PPSA38500** |
 | Firmware target | **13.60–14.42** |
-| Console validation | **14.42**; native menus, QSSR active at 1080p → 1440p, framegen module startup, Trainer script tick |
-| User-confirmed cheats | Never Wanted, Infinite Stamina and Heal |
+| Console validation | **14.42**; native menus, QSSR active at 1080p → 1440p, framegen module startup, Trainer script 
 
 The other firmware versions, 4K output, every Trainer action and generated-frame
 quality have not all been verified on hardware. 01.003.001 is recognized and
