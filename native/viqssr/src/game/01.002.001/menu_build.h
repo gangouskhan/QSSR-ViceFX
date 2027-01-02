@@ -1,4 +1,6 @@
 #pragma once
+#define BSS_TAIL_LO 0xE7C54E8u
+#define BSS_TAIL_HI 0xE7C8000u
 #define UI_TIME_FLAGS      0xE3BDD40u   /* +1 is renderer busy flag (0 when idle) */
 #define OL_CAVE            0x8F69380u   /* shared menu loader, reserved from FG cave placement */
 #define OL_SITE            0x8412402u   /* CPad::Update after scePadReadState */

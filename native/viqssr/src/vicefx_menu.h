@@ -3,8 +3,7 @@
 #include "../../leonida/pline.h"
 #include "../../m3b3/native_ui_abi.h"
 #include "vfx_tab.h"
-#define BSS_TAIL_LO 0xE7C54E8u
-#define BSS_TAIL_HI 0xE7C8000u
+/* BSS bounds come from this core's game-specific menu_build.h. */
 static int g_tab_ready;
 #include "../../leonida/menu_framework.inc"
 

@@ -6,12 +6,11 @@
 #include "../native_ui_abi.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 alignas(16) static uint8_t memory[0xe840000];
 #define GAME_BASE ((uint64_t)(uintptr_t)memory)
-#undef GB
-#define GB(x) (x)
 enum {MB_RIGHT=1u<<5,MB_LEFT=1u<<7,MB_CROSS=1u<<14};
 static int g_ival[IT_COUNT],g_f4fg_last_on=1;
 static int g_tr_wpick,g_tr_spick,g_tr_slot,g_tr_wanted_pick,g_tr_veh_pick,g_tr_wset_pick,g_tr_place_pick;
@@ -31,7 +30,8 @@ static void flag_set(const char *,bool on) {trainer_switch=on;}
 static int tc_row_val(void) {return 0;}
 static int tc_row_view(void) {return 0;}
 static void tc_row_press(void) {}
-static void menu_write_switches(void) {}
+static unsigned switch_writes;
+static void menu_write_switches(void) {switch_writes++;}
 static void flog(const char *,const char *,...) {}
 #define TR_LOG "test"
 static bool tc_mapped(uint64_t address,size_t size,int) {
@@ -41,12 +41,16 @@ static bool mgg_readable(uint64_t address,size_t size) {return tc_mapped(address
 #include "../menu_tr.inc"
 #include "../native_ui_bridge.inc"
 static auto &channel=*(vfx_ui_shared *)(void *)(memory+VFX_UI_RVA);
+/* Independently specified by the two native-menu shared.h layouts. Do not
+ * derive the fixture addresses from the mapping under test. */
+static const uint32_t pause_rva[]={0xadb71ad,0xad0e3dd};
 static int control(int kind,int id) {
     for(int i=0;i<g_native_controls.count;i++)if(g_native_controls.rows[i].kind==kind&&g_native_controls.rows[i].id==id)return i;
     assert(false);return 0;
 }
 static void state(int value,bool paused) {
-    memory[0xadb71ad]=paused;
+    memory[pause_rva[g_gb]]=paused;
+    memory[pause_rva[g_gb^1]]=!paused;
     g_tr_ps={};g_tr_ps.state=value;g_tr_ps.bound=TR_ALL_BOUND;
     g_tr_ps.spawn_ok=1;g_tr_ps.in_veh=1;
     g_tr_ps.clock=g_tr_clock_txt[0];
@@ -54,11 +58,48 @@ static void state(int value,bool paused) {
     md_build_tr_page(g_tr_ps);
 }
 static void poll(void) {native_ui_poll();}
-int main() {
+static void check_protection_switches(void) {
+    const int ids[]={IT_UIMASK,IT_GUARD};
+    const uint32_t selections[]={0u,1u,0u,1u};
+    for(int id:ids) {
+        int row=control(VX_ITEM,id);
+        for(uint32_t selected:selections) {
+            const bool changed=channel.values[row]!=selected;
+            const unsigned before=switch_writes;
+            channel.values[row]=selected;poll();
+            assert(channel.values[row]==selected);
+            const int expected=id==IT_UIMASK ? int(selected?UIM_ON:UIM_OFF) : int(selected?GUARD_ON:GUARD_OFF);
+            assert(g_ival[id]==expected);
+            assert(switch_writes==before+(changed?1u:0u));
+            const char *description=(char *)memory+channel.description_rva[row];
+            assert(!strncmp(description,selected?"1 = ON.":"0 = OFF.",selected?7:8));
+            poll();assert(switch_writes==before+(changed?1u:0u));
+        }
+    }
+    /* Existing file-backed backend choices survive binding a fresh menu. */
+    g_ival[IT_UIMASK]=UIM_ON;g_ival[IT_GUARD]=GUARD_OFF;
+    g_native_bound=false;const unsigned before=switch_writes;poll();
+    assert(channel.values[control(VX_ITEM,IT_UIMASK)]==1);
+    assert(channel.values[control(VX_ITEM,IT_GUARD)]==0&&switch_writes==before);
+    /* The diagnostic mask mode still has masks enabled; it is not a third
+     * native toggle choice and cannot be requested through this switch. */
+    g_ival[IT_UIMASK]=UIM_SHOW;poll();
+    assert(channel.values[control(VX_ITEM,IT_UIMASK)]==1&&switch_writes==before);
+    channel.values[control(VX_ITEM,IT_UIMASK)]=2;poll();
+    assert(channel.values[control(VX_ITEM,IT_UIMASK)]==1&&g_ival[IT_UIMASK]==UIM_SHOW);
+    printf("%s UI Mask/Character Guard: displayed states, both directions, descriptions and saved backend choices agree.\n",gb_version());
+}
+int main(int argc,char **argv) {
+    assert(argc==2);g_gb=atoi(argv[1]);assert(g_gb>=0&&g_gb<GB_COUNT);
     channel={};channel.magic=VFX_UI_MAGIC;channel.version=VFX_UI_VERSION;
     channel.count=g_native_controls.count;channel.host_ready=1;
+    const int mask=control(VX_ITEM,IT_UIMASK),guard=control(VX_ITEM,IT_GUARD);
+    channel.description_rva[mask]=0xe807c88;channel.description_rva[guard]=0xe807d28;
+    g_ival[IT_UIMASK]=UIM_ON;g_ival[IT_GUARD]=GUARD_OFF;
     g_tr_shared.anchor=1;g_tr_shared.bound=TR_ALL_BOUND;g_tr_ticks=100;
-    state(TR_ST_READY,false);poll();assert(channel.backend_ready);
+    state(TR_ST_READY,false);poll();assert(channel.backend_ready&&!channel.trainer_paused);
+    assert(channel.values[mask]==1&&channel.values[guard]==0);
+    check_protection_switches();
     const int holds[]={TR_H_NOWANTED,TR_H_STAMINA,TR_H_VEHGOD};
     /* Native Settings stops the script tick. The old adapter rejects these
      * grey rows and immediately publishes zero back to each switch. */
@@ -103,5 +144,6 @@ int main() {
     g_tr_latched=true;g_tr_story=false;state(TR_ST_OFF,false);poll();
     assert(!channel.values[heal]&&g_tr_req_heal==1);
     for(int id:holds)assert(channel.values[control(VX_HOLD,id)]==0);
-    puts("Actual native Trainer bridge: paused holds survive, apply on resume, step down correctly, actions execute once, picks stay editable, cancellation and original availability/mode guards pass.");
+    assert(!g_gb_miss);
+    printf("%s actual native Trainer bridge: real game mappings, paused holds survive, apply on resume, step down correctly, actions execute once, picks stay editable, cancellation and original availability/mode guards pass.\n",gb_version());
 }

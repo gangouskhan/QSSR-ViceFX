@@ -11,10 +11,9 @@ typedef int pid_t;
 #include "qssr/qssr.h"
 #include "qssr/exports.h"
 #include "settings.h"
-#ifndef G6_COMBINED_UI
-#define G6_COMBINED_UI 0
-#endif
-#define POOL_DELTA (G6_COMBINED_UI ? 1024u : 0u)
+#include "qs_features.h"
+#include "game_build.h"
+#define POOL_DELTA (QS_WITH_VICEFX ? 1024u : 0u)
 static int g_late,g_own_gone,g_pid,stopped,writes,fail,model,live,bad_symbol,pro;
 static int checked,preloaded,qs_available,reads,lookups,stops,notice_count;
 static enum qs_module_result file_result,alt_result;
@@ -22,7 +21,7 @@ static char notice[256];
 static int moved;
 static int sdk_matched,sdk_fail,sdk_calls;
 static const char *qs_sdk_select(const char *title,const char *source,struct qs_module_info *file) {
-    assert(!strcmp(title,"PPSA01547") || !strcmp(title,"PPSA38500"));
+    assert(game_title_known(title));
     ++sdk_calls;
     if (sdk_fail) return NULL;
     if (!sdk_matched) return source;
@@ -256,7 +255,7 @@ int main(void) {
         memcpy(&original,qs_routes[i].before,8); memcpy(&adjusted,qs_routes[i].after,8);
         assert(original==(6236ull<<20) && adjusted==(6160ull<<20));
     }
-    const char *const titles[]={"PPSA01547","PPSA38500"};
+    const char *const titles[]={"PPSA01547","PPSA38500","PPSA29660"};
     for (unsigned t=0;t<sizeof titles/sizeof *titles;t++) {
         reset(); qs_begin_launch(titles[t]); qs_start();
         assert(qs_available && qs_installed && writes==NR);
@@ -266,8 +265,8 @@ int main(void) {
             qs_start(); assert(!writes && !qs_installed);
         }
     }
-    assert(!game_title_known("PPSA385001") && !game_title_known("PPSA29660"));
-    puts("PPSA01547 and PPSA38500 accept the shared renderer and reject changes at every site");
+    assert(!game_title_known("PPSA385001") && !game_title_known("PPSA29661"));
+    puts("All three regional IDs accept the shared renderer and reject changes at every site");
     reset(); model=0; qs_start(); assert(!writes);
     reset(); pro=1; qs_start(); assert(!writes);
     reset(); live=1; qs_start(); assert(!writes);
@@ -363,7 +362,7 @@ int main(void) {
     assert(s.input_lines==1080 && s.output_lines==1440 && !s.report.enabled && s.start_module && s.sleep_us && !strcmp(s.module, QS_MODULE_PATH));
     for (unsigned i=0;i<NR;i++) {
         if(i>=QS_POOL_START&&i<QS_POOL_START+QS_POOL_COUNT) {
-            const uint64_t expected=(uint64_t)(G6_COMBINED_UI?5136u:6160u)<<20;
+            const uint64_t expected=(uint64_t)(QS_WITH_VICEFX?5136u:6160u)<<20;
             assert(qs_routes[i].size==sizeof expected&&!memcmp(bytes[i],&expected,sizeof expected));
         } else assert(!memcmp(bytes[i],qs_routes[i].after,qs_routes[i].size));
     }

@@ -18,4 +18,7 @@ with tempfile.TemporaryDirectory(prefix='vicefx-native-tests-') as td:
         run(['clang','-std=c11','-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all',
              repo/('native/leonida/tests/test_'+name+'.c'),'-o',output])
         run([output])
-run(['git','-c','core.whitespace=cr-at-eol','diff','--check'])
+if (repo/'.git').exists():
+    run(['git','-c','core.whitespace=cr-at-eol','diff','--check'])
+else:
+    print('Source archive: Git diff check unavailable (host checks completed).')

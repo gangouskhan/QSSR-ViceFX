@@ -1,4 +1,6 @@
 #pragma once
+#define BSS_TAIL_LO 0xE6E1DA8u
+#define BSS_TAIL_HI 0xE6E4000u
 #define VFX_READY_COUNT    0xD6B2BC8u
 #define UI_TIME_FLAGS      0xAD0E3DCu   /* byte 0 bit 0x04 slow time (a wheel is open), byte 1 the game is paused */
 #define OL_CAVE            0x8ECA500u   /* asm/ownload.asm */

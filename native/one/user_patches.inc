@@ -369,7 +369,7 @@ static inline int up_words_hit(uint32_t va, const uint8_t *b, uint32_t len, cons
 /* VI-Patch step 2's first stage: its struct stage_shared, behind Gyro aim's state in the launch hook's data page
  * (THIET-KE-VIPATCH-STEP2.md 2.2; native/m2r/stage_shared.h has the struct) */
 #define UP_OUR_STAGE 0xe7c6c40u
-#define UP_OUR_STAGE_LEN 248u
+#define UP_OUR_STAGE_LEN 256u
 static const struct {
     uint32_t va, len;
     const char *what;

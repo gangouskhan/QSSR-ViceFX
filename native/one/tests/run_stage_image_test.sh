@@ -15,9 +15,7 @@ B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
 python3 -I - "$B/out.txt" "$NATIVE" <<'PY'
 import re, sys
 line = [l for l in open(sys.argv[1]).read().split("\n") if l.startswith("image ")]
-assert len(line) == 1, "no image line from stage_image_test"
-f = line[0].split()
-path, base, nbytes, total = f[1], int(f[3], 16), int(f[5]), int(f[7], 16)
+assert len(line) in (1, 2), "missing or unexpected image lines from stage_image_test"
 native = sys.argv[2]
 
 def blob(header, name):
@@ -37,23 +35,29 @@ reg_ph, a_ph = le(define("m2r/reg_shared.h", "REG_PLACEHOLDER")), le(define("m3b
 hook2 = define("m2r/reg_shared.h", "REG_HOOK2_OFF")
 assert hook2 == 0xC80 and len(hook) > hook2, f"hook2 at {hook2:#x}, launch hook {len(hook)} bytes"
 assert hook.count(reg_ph) >= 1 and loader.count(a_ph) == 1, "placeholder counts"
-want = bytearray(b"\xcc" * (0x1000 + len(loader)))
-want[0:len(hook)] = hook.replace(reg_ph, le(base + 0xE7C6000))
-want[0x1000:] = loader.replace(a_ph, le(base + 0xE7C7000))
-img = open(path, "rb").read()
-assert len(img) == nbytes == len(want) <= 0x2000, f"{len(img)} bytes, expected {len(want)}"
-assert img == bytes(want), "stage.img differs from the image rebuilt from the blob headers"
 # the module load's "fnv1a-64" basis, as its two sides write it (the game's thread and the payload): the stage's sum
 # must be that one, whatever the published FNV basis is
 bases = set()
 for src in ("m3b2/threadblob.c", "m3b3/m3b3c.c"):
     bases |= {int(x) for x in re.findall(r"uint64_t sum = (\d+)ULL; /\* fnv1a-64", open(f"{native}/{src}").read())}
 assert len(bases) == 1, f"the module load's fnv1a-64 bases: {bases}"
-h = bases.pop()
-for b in img:
-    h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
-assert h == total, f"the module load's fnv1a-64 of the file {h:#018x}, the builder said {total:#018x}"
-print(f"PASS (python): stage.img {len(img)} bytes = the blobs rebuilt independently (launch hook {len(hook)}, "
-      f"{hook.count(reg_ph)} placeholders; loader {len(loader)} at 0x1000, 1 placeholder), sum {h:#018x} as the "
-      f"module load sums")
+basis = bases.pop()
+assert define("m3b3/m3b3c.c", "VA_DATA") == 0xE7C5800
+for row in line:
+    f = row.split()
+    path, base, nbytes, total = f[1], int(f[3], 16), int(f[5]), int(f[7], 16)
+    build = int(re.search(r"stage-(\d+)\.img$", path).group(1))
+    hook_data, loader_data = [(0xE7C6000, 0xE7C5800), (0xE6E2000, 0xE6E2D40)][build]
+    want = bytearray(b"\xcc" * (0x1000 + len(loader)))
+    want[0:len(hook)] = hook.replace(reg_ph, le(base + hook_data))
+    want[0x1000:] = loader.replace(a_ph, le(base + loader_data))
+    img = open(path, "rb").read()
+    assert len(img) == nbytes == len(want) <= 0x2000, f"{len(img)} bytes, expected {len(want)}"
+    assert img == bytes(want), "stage.img differs from the image rebuilt from the blob headers"
+    h = basis
+    for b in img:
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    assert h == total, f"the module load's fnv1a-64 of the file {h:#018x}, the builder said {total:#018x}"
+    print(f"PASS (python): build {build} stage image, independently rebuilt blobs and loader address, "
+          f"{len(img)} bytes, checksum {h:#018x}")
 PY

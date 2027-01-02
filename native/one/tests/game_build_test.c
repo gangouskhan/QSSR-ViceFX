@@ -88,8 +88,12 @@ int main(void) {
     g_mem = mmap(NULL, MEM_LEN, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     clear();
     /* the titles */
-    CHECK(gb_title_index("PPSA38500") == 0 && gb_title_index("PPSA01547") == 1, "the two title ids");
-    CHECK(gb_title_index("PPSA38501") < 0 && gb_title_index("CUSA38500") < 0 && gb_title_index("PPSA29660") < 0, "no other");
+    CHECK(gb_title_index("PPSA38500") == 0 && gb_title_index("PPSA01547") == 1 && gb_title_index("PPSA29660") == 2,
+          "all three regional title ids");
+    CHECK(gb_title_index("PPSA38501") < 0 && gb_title_index("CUSA38500") < 0 &&
+          gb_title_index(NULL) < 0, "no other");
+    const char raw_title[9] = {'P','P','S','A','2','9','6','6','0'};
+    CHECK(gb_title_index(raw_title) == 2, "bounded app-info scan without a terminator");
     /* 01.002.001: nothing moves */
     static const uint32_t SOME[] = {0u, 0x1000u, 0x1050u, 0x8f678e0u, 0x9ec8f00u, 0xa34c548u, 0xe7c6000u, 0xe7c8000u, 0xfffffu};
     g_gb = GB_0102;

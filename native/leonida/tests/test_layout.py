@@ -14,6 +14,9 @@ assert len(controls)==37
 assert {c['tab'] for c in controls}=={0,1}
 assert 'World' not in {c['section'] for c in controls}
 assert {'Heal','Never wanted'}<=set(c['label'] for c in controls)
+for label in ('UI mask','Character guard'):
+    c=next(c for c in controls if c['label']==label)
+    assert c['max']==1 and 'Values: 0 OFF; 1 ON;' in c['help'] and 'SHOW' not in c['help']
 assert all(c['max']>=1 and c['max']<1000 for c in controls)
 assert not any(any(word in c['label'].lower() for word in ('leonida','gore','film','resolution','upscaler')) for c in controls)
 
@@ -55,18 +58,23 @@ def menu(version):
             assert q(obj+16)==0x400000+0xe830000+24+4*i
         else:assert t[0]==t[1]==0
     # Nothing of the native menu may overwrite the relocated ViceFX structures.
-    ours=((0xe7c5700,0x100),(0xe7c5800,0x268),(0xe7c6000,0xb00),(0xe7c7ff8,8))
+    ours={
+        '01.002.001':((0xe7c5700,0xd8),(0xe7c5800,0x268),(0xe7c6000,0xb00),
+                       (0xe7c6b00,0x110),(0xe7c6c40,0x100),(0xe7c7bf0,0x210),(0xe7c7ff8,8)),
+        '01.003.001':((0xe6e3100,0xd8),(0xe6e2d40,0x268),(0xe6e2000,0xb00),
+                       (0xe6e2b00,0x110),(0xe6e2c40,0x100),(0xe6e3bf0,0x210),(0xe6e3ff8,8)),
+    }[version]
     shared=(root/'game'/version/'shared.h').read_text()
     current_bss=int(re.search(r'#define BSS_TAIL_LO\s+(0x[0-9a-fA-F]+)',shared)[1],16)
-    # This personal backend build targets the user's 01.002.001. The
-    # public ViceFX source omits its private 01.003.001 relocation map.
-    if version=='01.002.001':
+    for i,(start,size) in enumerate(ours):
+        assert start>=current_bss
+        for other,length in ours[i+1:]:
+            assert start+size<=other or other+length<=start,(version,hex(start),hex(other))
         for a,n in lines:
-            for start,size in ours:
-                assert a+n<=start or start+size<=a,(version,hex(a),hex(start))
+            assert a+n<=start or start+size<=a,(version,hex(a),hex(start))
     # The generated records must also leave standalone QSSR's own menu area clear.
     for a,n in lines:assert a+n<=0xe826000 or a>=0xe828000
-    print(version,': 37 visible ViceFX controls, 32 inactive records, QSSR ABI preserved'+('; shared memory clear' if version=='01.002.001' else '; backend disabled for this game version'))
+    print(version,': 37 visible ViceFX controls, 32 inactive ABI records, QSSR ABI preserved; shared memory clear')
     return rows,keys
 
 def c_array(name,values,kind='uint32_t'):

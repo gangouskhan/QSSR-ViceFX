@@ -14,6 +14,11 @@
 #define GAME_BUILD_H
 #include <stdint.h>
 #include <string.h>
+#if __has_include("../compat/game_titles.h")
+#include "../compat/game_titles.h"
+#else
+#include "game_titles.h" /* flat module staging */
+#endif
 
 struct gb_pair { uint32_t was, now; };
 struct gb_range { uint32_t lo, hi, now; };
@@ -39,12 +44,12 @@ enum { GB_0102 = 0, GB_0103 = 1, GB_COUNT = 1 + GB_HAVE_0103 };
 #define GB_IS_NONE(va) ((va) >= GB_NONE)
 
 /* the title ids; the version is the build's (the code decides, not the id) */
-#define GB_NTITLES 2
-static const char GB_TITLES[GB_NTITLES][10] = {"PPSA38500", "PPSA01547"};
+#define GB_NTITLES ((int)G6_GAME_TITLE_COUNT)
+#define GB_TITLES G6_GAME_TITLES
 static const char *const GB_VERSIONS[2] = {"01.002.001", "01.003.001"};
-#define GB_KNOWN_TEXT "PPSA38500 01.002.001" /* for the log; + GB_KNOWN_MORE */
+#define GB_KNOWN_TEXT "01.002.001 on PPSA38500/PPSA01547/PPSA29660 (matching executable required)"
 #if GB_HAVE_0103
-#define GB_KNOWN_MORE ", PPSA38500 01.003.001, PPSA01547 01.003.001"
+#define GB_KNOWN_MORE ", 01.003.001 on those title IDs (matching executable required)"
 #else
 #define GB_KNOWN_MORE ""
 #endif
@@ -55,10 +60,7 @@ __attribute__((weak)) int g_gb_title;     /* the running title: an index of GB_T
 __attribute__((weak)) uint32_t g_gb_miss; /* the last address asked for that has no place in the running build */
 
 static inline int gb_title_index(const char *s) {
-    for (int i = 0; i < GB_NTITLES; i++)
-        if (memcmp(s, GB_TITLES[i], 9) == 0)
-            return i;
-    return -1;
+    return g6_game_title_bytes_index(s); /* app-info scan fields are not necessarily terminated */
 }
 static inline const char *gb_title(void) { return GB_TITLES[g_gb_title]; }
 static inline const char *gb_version(void) { return GB_VERSIONS[g_gb]; }

@@ -132,7 +132,10 @@ static int one_cave_compute(pid_t pid, uintptr_t base) {
     const int nk = cl_known_present(area, pad, extra, (int)CL_NKNOWN, who);
     int ne = nk;
 #if G6_NATIVE_UI
-    if(ne<CL_MAX_EXTRA)extra[ne++]=(struct cl_range){0x8f69380u,0x80u};
+    /* Reservations use 01.002.001 coordinates. The 01.003.001 menu loader
+     * lives at 0x8eca500, which is 0x8f6a500 in this allocator's coordinates. */
+    if(ne<CL_MAX_EXTRA)extra[ne++]=(struct cl_range){
+        g_gb == GB_0103 ? 0x8f6a500u : 0x8f69380u, 0x80u};
 #endif
     if (G6_REDUCED && ne < CL_MAX_EXTRA) {
         extra[ne++] = (struct cl_range){0x8f6a600u, 0x1100u};

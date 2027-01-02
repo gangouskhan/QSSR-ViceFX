@@ -17,7 +17,7 @@ one/gfxtab_build.h one/gfxprobe_build.h one/gfxtext.h one/look_rows.h one/stab_r
 m2r/m2inj.c m2r/reg_shared.h m2r/stage_shared.h m3b3/m3b3c.c m3b3/dcbprobe.inc m3b3/gfxset.inc m3b3/gfxset_rows.h
 m3b3/lod_bias.inc m3b3/lookfx.inc m3b3/loop_label_inline.inc m3b3/lsfg_test.cpp m3b3/menu.inc m3b3/menu_draw.h m3b3/mvfg.inc
 m3b3/mvview.inc m3b3/stab.inc m3b3/tc_switch.h m3b3/tclight.inc m3b3/trainer.inc m3b3/upscale_live.inc m3b3/volres.h
-m3b3/fsr4/wl_subject.h""".split()
+m3b3/fsr4/wl_subject.h m3b3/native_ui_bridge.inc""".split()
 NOT = {0x21BC3BF, 0xFBDF06, 0x6B0000, 0x1FE0000}  # words of the UI layer's descriptor
 EXTRA = {0x1050: "TR_VA_LOCK_FN", 0x1000: "TR_VA_UNLOCK_FN"}  # below LO
 SKIP = {"gfxtext.h": r"^\s*\{0x\w+, \"", "lsfg_test.cpp": r"^\s*0x00040986u",

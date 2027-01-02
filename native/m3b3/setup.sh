@@ -268,6 +268,7 @@ cp "$M3/vt_look.h" /tmp/vt_look.h         # ViceTuner's looks and table builder 
 # the game builds known (GB: an address of 01.002.001 -> the running build's). game_build_0103.h: PRIVATE game offsets,
 # without it game_build.h knows 01.002.001 only (a public tree)
 cp "$NATIVE/one/game_build.h" /tmp/game_build.h
+cp "$NATIVE/compat/game_titles.h" /tmp/game_titles.h
 rm -f /tmp/game_build_0103.h
 if [ -f "$NATIVE/one/game_build_0103.h" ]; then cp "$NATIVE/one/game_build_0103.h" /tmp/game_build_0103.h; fi
 # the timecycle data's shape and variable numbers in the running build; game_tc_0103.h: PRIVATE, as game_build_0103.h

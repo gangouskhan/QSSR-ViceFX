@@ -66,7 +66,7 @@ static struct timeval g_gta_start;   /* find_gta: the kernel's start time (ki_st
 char g_gta_title[16];       /* find_gta: its title ID (game_titles in game_build.h; identify_game checks the code) */
 static int is_gta(const struct kinfo_proc *ki, void *pid) {
     char tid[16];
-    if (strncmp(ki->ki_comm, "eboot.bin", 9) || title_of(ki->ki_pid, tid) || strcmp(tid,"PPSA38500")) return 0;
+    if (title_of(ki->ki_pid, tid) || !g6_game_process_matches(ki->ki_comm, tid)) return 0;
     *(pid_t *)pid = ki->ki_pid; g_gta_start = ki->ki_start; memcpy(g_gta_title, tid, 10);
     return 1;
 }

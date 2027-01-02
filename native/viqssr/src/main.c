@@ -27,6 +27,7 @@
 #include "paths.h"
 #include "combined_host.h"
 #include "../../leonida/host_io.h"
+#include "../../compat/firmware.h"
 #define OLD_LOGS 2
 #define LOCK_PORT 47992
 #define LE_LOCK_PORT 47991
@@ -71,9 +72,9 @@ static void run_title(pid_t pid) {
 int main(void) {
     int result=vfx_host_io_start();
     if(result) {notify("Combined host memory coordination failed (%d).",result);return 4;}
-    uint32_t firmware=kernel_get_fw_version()&0xffff0000u;
-    if(firmware<0x13600000u||firmware>0x14420000u) {
-        notify("This combined build targets firmware 13.60 through 14.42 (detected %#x).",firmware);
+    const char *firmware_error=g6_firmware_error();
+    if(firmware_error) {
+        notify("Cannot start on firmware %#x: %s.",kernel_get_fw_version(),firmware_error);
         return 4;
     }
     int qssr_lock=claim(LOCK_PORT),menu_lock=-1;
@@ -86,6 +87,7 @@ int main(void) {
     syscall(SYS_thr_set_name,-1,"QSSR+ViceFX.elf");
     mkdir(QS_DATA_DIR,0777);
     log_open();
+    lg("Firmware %#x: payload SDK process access verified; QSSR PRX and game checks remain required",kernel_get_fw_version());
     notify(VI_QSSR_BUILD " loaded. Preparing framegen; wait for the ready message.");
     pid_t pid=find_gta();
     if(pid>0) {
@@ -96,7 +98,7 @@ int main(void) {
     if(result) {notify("Framegen worker did not start (%d).",result);return 2;}
     for (;;) {
         if(!vfx_combined_arm()) {notify("Framegen could not arm. See the loader log.");return 3;}
-        notify(VI_QSSR_BUILD " ready. Launch GTA VI. One payload owns QSSR, framegen and Settings.");
+        notify(VI_QSSR_BUILD " ready. Launch GTA VI. Available features are selected for your game version.");
         do {
             pid=find_gta();
             if(pid<=0)usleep(20000);

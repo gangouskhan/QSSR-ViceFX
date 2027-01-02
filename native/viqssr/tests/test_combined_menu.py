@@ -15,8 +15,7 @@ end=source.index('static int tries;',start)
 source=source[:start]+r'''
 #include "native_ui_abi.h"
 static int peer_present,loads,stops,g_pid,g_tab_ready,allocation_result;
-#define BSS_TAIL_LO 0xe7c54e8u
-#define BSS_TAIL_HI 0xe7c8000u
+#include "menu_build.h"
 static int hexb(const char *s,uint8_t *b,int maximum) {
     int n=0;unsigned v;
     while(s[0]&&s[1]&&n<maximum&&sscanf(s,"%2x",&v)==1) {b[n++]=v;s+=2;}
@@ -41,8 +40,7 @@ static int own_ensure(int pid,uint64_t base) {assert(pid==g_pid&&base==g_base);+
 source=source.replace('return open_display(peer,&tries);','(void)peer;return open_display(&tries);')
 source=source[:source.index('int main(void) {')]+r'''
 static const uint32_t regions[][2]={
-    {0xe7c5800,0x268},{0xe7c6000,0xb00},{0xe7c7ff8,8},
-    {0xe7c7bf0,0x210},{0x8f69440,0xf25},{0x8f6a600,0x1100},{0x8f6b740,0x824}
+    PRESERVED_REGIONS
 };
 static void prepare(void) {
     reset();g_tab_ready=loads=stops=tries=g_own_gone=0;g_pid=100;allocation_result=1;fail_address=0;
@@ -80,16 +78,26 @@ int main(void) {
         assert(group_state(g_base,&(struct pgroup){"native",g_names,COUNT(g_names)})==S_DONE);
         assert(open_display(&tries)==1&&loads==1);check_regions();
     }
-    puts("Actual combined menu: one allocation, full 181-line ViceFX table plus 4 QSSR rows, three load bases, intact FG/QSSR storage, deferred allocation, independent failure/retry and every QSSR rollback pass.");
+    puts(TEST_GAME_VERSION ": actual combined menu, 181-line ViceFX table plus 4 QSSR rows, three load bases, intact FG/QSSR storage, allocation/retry and rollback checks passed.");
 }
 '''
+regions={
+    '01.002.001':[(0xe7c5700,0xd8),(0xe7c5800,0x268),(0xe7c6000,0xb00),(0xe7c7ff8,8),
+                 (0xe7c6b00,0x110),(0xe7c6c40,0x100),
+                 (0xe7c7bf0,0x210),(0x8f69440,0xf25),(0x8f6a600,0x1100),(0x8f6b740,0x824)],
+    '01.003.001':[(0xe6e3100,0xd8),(0xe6e2d40,0x268),(0xe6e2000,0xb00),(0xe6e3ff8,8),
+                 (0xe6e2b00,0x110),(0xe6e2c40,0x100),
+                 (0xe6e3bf0,0x210),(0x8ec9440,0xf25),(0x8eca600,0x1100),(0x8ecb740,0x824)],
+}
 with tempfile.TemporaryDirectory(prefix='qssr-vicefx-menu-') as td:
     temp=Path(td)
     (temp/'data_tab.h').write_text('#pragma once\n#include "pline.h"\n#include "'+str(le/'menu_adapter/data_tab.h')+'"\n')
-    c=temp/'test.c';c.write_text(source);exe=temp/'test'
-    subprocess.run(['clang','-std=c11','-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all',
-                    '-DLE_FIXTURE="3.4.0"','-I',str(temp),'-I',str(root/'src'),
-                    '-I',str(root/'src/game/01.002.001'),'-I',str(root/'src/obj/01.002.001'),
-                    '-I',str(le),'-I',str(le/'generated/01.002.001'),
-                    '-I',str(le.parent/'m3b3'),str(c),'-o',str(exe)],check=True)
-    subprocess.run([str(exe)],check=True,timeout=30,cwd=root)
+    c=temp/'test.c';exe=temp/'test'
+    for version,preserved in regions.items():
+        c.write_text(source.replace('PRESERVED_REGIONS',','.join('{%#x,%#x}'%r for r in preserved)))
+        subprocess.run(['clang','-std=c11','-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                        '-DLE_FIXTURE="3.4.0"',f'-DTEST_GAME_VERSION="{version}"','-I',str(temp),'-I',str(root/'src'),
+                        '-I',str(root/'src/game'/version),'-I',str(root/'src/obj'/version),
+                        '-I',str(le),'-I',str(le/'generated'/version),
+                        '-I',str(le.parent/'m3b3'),str(c),'-o',str(exe)],check=True)
+        subprocess.run([str(exe)],check=True,timeout=30,cwd=root)

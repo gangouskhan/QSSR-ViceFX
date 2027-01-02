@@ -56,7 +56,7 @@ void notify(const char *fmt,...) {
 struct game_match {pid_t pid;struct timeval start;char title[16];};
 static int is_gta(const struct kinfo_proc *ki,void *arg) {
     char title[16];
-    if(strncmp(ki->ki_comm,"eboot.bin",9)||title_of(ki->ki_pid,title)||!game_title_known(title)||strcmp(title,"PPSA38500"))return 0;
+    if(title_of(ki->ki_pid,title)||!g6_game_process_matches(ki->ki_comm,title))return 0;
     struct game_match *found=arg;
     found->pid=ki->ki_pid;found->start=ki->ki_start;memcpy(found->title,title,10);return 1;
 }

@@ -1312,7 +1312,7 @@ static void tr_publish(void)
         used += g_tr_slots[k].used;
     flog(TR_LOG, "trainer (test) for %s: thunk %p, ggt %p, shared %p%s; script tick %s%s; %d of %d slots hold a place; "
                  "weather pick %s; season pick %s; vehicle pick %s\n",
-         TR_GAME_VER, (void *)&tr_scriptcall_thunk, (void *)&tr_ggt_entry, (void *)&g_tr_shared,
+         gb_version(), (void *)&tr_scriptcall_thunk, (void *)&tr_ggt_entry, (void *)&g_tr_shared,
          n > 0 ? "" : " (NOT written to " TR_THUNK_FILE ")", g_tr_sw_launch ? "switched on (/data/viceFx/ps5-fg-trainer)" : "off",
          g_tr_tp_direct ? ", teleports through SET_ENTITY_COORDS (tr-tp-direct)" : "", used, TR_NSLOTS,
          TR_WEATHER_NAMES[g_tr_wpick], TR_SEASON_NAMES[g_tr_spick], TR_VEHS[g_tr_veh_pick].name);

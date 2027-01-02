@@ -1,5 +1,6 @@
 /* Base PS5 renderer, compiled once per supported GTA VI version. */
 #include "game_build.h"
+#include "qs_features.h"
 #include "qssr.h"
 #include "exports.h"
 #include "data_qssr.h"
@@ -158,7 +159,7 @@ static int qs_original(void) {
 /* The output is fixed at launch. Keep the same budget through live Off/On. */
 static unsigned qs_pool_mib(const struct qs_state *state) {
     unsigned pool=state->output_lines==2160 ? QS_POOL_4K_MIB : QS_POOL_MIB;
-#if G6_COMBINED_UI
+#if QS_WITH_VICEFX
     /* The only pool publisher reserves both renderers in one transaction. */
     pool-=1024u;
 #endif

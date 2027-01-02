@@ -20,9 +20,10 @@ int main() {
         auto &c=all.rows[i];
         std::string help=c.help;
         if(c.kind==VX_ITEM) {
-            const md_item &m=MD_IT[c.id];
             help+=" Values: ";
-            for(int j=0;j<m.nvals;j++) if(m.vals[j]) help+=std::to_string(j)+" "+m.vals[j]+"; ";
+            for(int j=0;j<=c.max;j++)
+                if(const char *name=vfx_item_value_name(c.id,(uint32_t)j))
+                    help+=std::to_string(j)+" "+name+"; ";
         }
         printf("{\"kind\":%d,\"id\":%d,\"page\":%d,\"row\":%d,\"max\":%d,\"tab\":%d,\"section\":%s,\"label\":%s,\"help\":%s}%s\n",
             c.kind,c.id,c.page,c.row,c.max,c.tab,quote(c.section).c_str(),quote(c.label).c_str(),quote(help.c_str()).c_str(),i+1==all.count?"":",");

@@ -10,7 +10,9 @@ static uint32_t g_native_applied,g_native_rejected;
 /* The native Settings menu pauses gameplay; ViceFX's overlay did not. Use
  * Leonida's known Settings pause byte, not PAUSE_CLOCK's unrelated flag. */
 static bool native_settings_paused(void) {
-    const uint64_t address=GAME_BASE+GB(0xadb71adu);
+    /* Map the structure first, then its pause byte. The map contains exact
+     * game addresses, so asking it for an unmapped field returns GB_NONE. */
+    const uint64_t address=GAME_BASE+GB(0xadb71acu)+1u;
     return !mgg_readable(address,1)||*(volatile uint8_t *)(uintptr_t)address!=0;
 }
 static bool native_trainer_command(const vfx_ui_control &c) {
@@ -36,7 +38,7 @@ static uint32_t native_pick(int pick) {
 }
 static uint32_t native_value(const vfx_ui_control &c) {
     switch(c.kind) {
-    case VX_ITEM:return (uint32_t)g_ival[c.id];
+    case VX_ITEM:return vfx_item_to_ui(c.id,(uint32_t)g_ival[c.id]);
     case VX_FG_ON:return g_ival[IT_F4FG]>=1;
     case VX_GENERATOR:return g_ival[IT_GEN]==GEN_FSR3;
     case VX_LIGHT:return tc_row_val();
@@ -54,7 +56,7 @@ static uint32_t native_value(const vfx_ui_control &c) {
 static bool native_apply(const vfx_ui_control &c,uint32_t value) {
     if(value>(uint32_t)c.max)return false;
     switch(c.kind) {
-    case VX_ITEM:g_ival[c.id]=(int)value;menu_write_switches();break;
+    case VX_ITEM:g_ival[c.id]=(int)vfx_item_from_ui(c.id,value);menu_write_switches();break;
     case VX_FG_ON:
         g_ival[IT_F4FG]=value?(g_f4fg_last_on>=1?g_f4fg_last_on:1):0;
         menu_write_switches();break;
@@ -95,7 +97,7 @@ static bool native_apply(const vfx_ui_control &c,uint32_t value) {
 }
 static void native_description(const vfx_ui_control &c,uint32_t value,char text[160]) {
     const char *name=nullptr,*help=c.help;
-    if(c.kind==VX_ITEM&&value<(uint32_t)MD_IT[c.id].nvals)name=MD_IT[c.id].vals[value];
+    if(c.kind==VX_ITEM)name=vfx_item_value_name(c.id,value);
     else if(c.kind==VX_GENERATOR)name=value?"FSR3":"MOTION";
     else if(c.kind==VX_LIGHT)name=value?"WINDY NATURAL 1.0":"GAME";
     else if(c.kind==VX_HOLD||c.kind==VX_PICK||c.kind==VX_REQUEST||c.kind==VX_FREEZE||c.kind==VX_HOUR) {

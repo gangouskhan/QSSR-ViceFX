@@ -153,7 +153,7 @@ if [ "${G6_NATIVE_UI:-0}" = 1 ]; then
   if [ "${G6_COMBINED_UI:-0}" = 1 ]; then
     QS="$HERE/../viqssr"
     SSL="$QS/third_party/bearssl"
-    QSFLAGS=(-DG6_COMBINED_UI=1 "-DVI_QSSR_BUILD=\"${G6_COMBINED_LABEL:-combined-r2}\"" -I"$QS/src" -I"$SSL/inc" -I"$SSL/src")
+    QSFLAGS=(-DG6_COMBINED_UI=1 "-DVI_QSSR_BUILD=\"${G6_COMBINED_LABEL:-combined-r3}\"" -I"$QS/src" -I"$SSL/inc" -I"$SSL/src")
     for unit in "$QS/src/main.c" "$QS/src/combined_host.c" "$SSL/src/hash/sha2small.c" "$SSL/src/codec/dec32be.c" "$SSL/src/codec/enc32be.c"; do
       object="$O/qs-$(basename "$unit" .c).o"
       "$SDK/bin/prospero-clang" -O2 -Wall -Wextra -Werror "${QSFLAGS[@]}" -c "$unit" -o "$object"
@@ -171,6 +171,10 @@ if [ "${G6_NATIVE_UI:-0}" = 1 ]; then
   for game in 01.002.001 01.003.001; do
     supported=0
     if [ "$game" = 01.002.001 ]; then supported=1; fi
+    if [ "$game" = 01.003.001 ] && [ -s "$HERE/game_build_0103.h" ] && \
+       [ -s "$HERE/game_patches_0103.h" ] && [ -s "$HERE/game_tc_0103.h" ]; then
+      supported=1
+    fi
     if [ "${G6_COMBINED_UI:-0}" = 1 ]; then
       "$SDK/bin/prospero-clang" -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
         "${QSFLAGS[@]}" -DNATIVE_BACKEND_SUPPORTED="$supported" -I"$QS/src/game/$game" -I"$QS/src/obj/$game" \

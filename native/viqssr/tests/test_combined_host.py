@@ -63,6 +63,12 @@ int main(void) {
         atomic_store(&phase,0);atomic_store(&mode,trial==2?1:0);
         assert(vfx_combined_arm());wait_phase(1);
         int prior=atomic_load(&module_loads);
+        /* A QSSR-only launch never publishes a backend session. Closing it
+         * leaves the worker armed for the next supported combined launch. */
+        atomic_store(&live_pid,90+trial);atomic_store(&live_start,123000000+trial);
+        usleep(3000);assert(vfx_native_find_game()==-1&&atomic_load(&module_loads)==prior);
+        vfx_combined_end(90+trial);
+        assert(GET(pid)==-1&&vfx_combined_arm());
         /* A running process alone never authorizes the FG worker. */
         pid_t pid=100+trial;int64_t start=567000003+trial;
         atomic_store(&live_pid,pid);atomic_store(&live_start,start);

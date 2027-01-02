@@ -6,6 +6,22 @@ struct vfx_ui_control {
     int kind, id, page, row, max, tab;
     const char *section,*label,*help;
 };
+/* Native binary switches use 0 OFF / 1 ON. ViceFX's two protection enums
+ * use ON first; keep their persisted values and translate at the UI boundary. */
+static inline uint32_t vfx_item_to_ui(int id,uint32_t value) {
+    if(id==IT_UIMASK)return value==UIM_ON||value==UIM_SHOW;
+    if(id==IT_GUARD)return value==GUARD_ON;
+    return value;
+}
+static inline uint32_t vfx_item_from_ui(int id,uint32_t value) {
+    if(id==IT_UIMASK)return value?UIM_ON:UIM_OFF;
+    if(id==IT_GUARD)return value?GUARD_ON:GUARD_OFF;
+    return value;
+}
+static inline const char *vfx_item_value_name(int id,uint32_t value) {
+    const uint32_t backend=vfx_item_from_ui(id,value);
+    return backend<(uint32_t)MD_IT[id].nvals?MD_IT[id].vals[backend]:nullptr;
+}
 static const vfx_ui_control vfx_ui_controls[]={
     {VX_FG_ON,IT_F4FG,0,0,1,0,"Frame generation","Frame generation","Enable ViceFX frame generation. Restart the game after changing this."},
     {VX_ITEM,IT_MODE,0,0,MD_IT[IT_MODE].nvals-1,0,"Frame generation","Framegen mode","Uses ViceFX's frame-rate and output pacing modes. Frame-rate patches apply next game start."},

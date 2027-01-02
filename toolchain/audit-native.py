@@ -4,21 +4,26 @@ from pathlib import Path
 import argparse
 import hashlib
 import json
+import os
 import re
 import struct
 import subprocess
+from native_compat import artifact_name
 
 repo=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('--combined',action='store_true')
-parser.add_argument('--revision',choices=['r1','r2'],default='r2')
+parser.add_argument('--revision',choices=['r1','r2','r3','r4','r5'],default='r5')
+parser.add_argument('--full-0103',action='store_true',help='require rebuilt ViceFX support for both game versions')
 args=parser.parse_args()
 dist=repo/'dist'
 module=dist/'native-module.elf'
 symbols=dist/'native-module-symbols.elf'
-payload=dist/(f'ps5-qssr-vicefx-combined-{args.revision}-fw1360-1442.elf' if args.combined else 'ps5-vicefx-native-fw1360-1442.elf')
+payload=dist/artifact_name(args.combined, args.revision)
 def output(args):
-    return subprocess.check_output([str(x) for x in args],text=True)
+    # All required symbols are local; keep offline auditing off debuginfod.
+    return subprocess.check_output([str(x) for x in args],text=True,
+                                   env={**os.environ,'DEBUGINFOD_URLS':''})
 def headers(path):
     data=path.read_bytes()
     assert data[:7]==b'\x7fELF\x02\x01\x01'
@@ -78,6 +83,22 @@ tab_hash=hashlib.sha256((repo/'native/leonida/tab_base.h').read_bytes()).hexdige
 assert tab_hash==provenance['tab_base_sha256']
 assert b'This program cannot be run in DOS mode' not in host
 assert data in host,'payload must embed the audited native module unchanged'
+if args.full_0103:
+    assert args.combined
+    assert 'GB_0103_MAP' in host_nm and 'GB_0103_MAP' in nm
+    assert 'GP_PATCHES_0103' in host_nm
+    assert b'QSSR-only mode; ViceFX backend tables are unavailable' not in host
+    for was,now in ((0xe7c5700,0xe6e3100),(0xe7c5800,0xe6e2d40)):
+        pair=struct.pack('<II',was,now)
+        assert pair in data and pair in host,'combined scratch map missing'
+    if args.revision in ('r4','r5'):
+        assert struct.pack('<II',0xadb71ac,0xad0e3dc) in data,'Trainer pause flag mapping missing'
+    manifest=json.loads((dist/('combined-'+args.revision+'-build.json')).read_text())
+    assert manifest['sha256']==hashlib.sha256(host).hexdigest()
+    assert manifest['module_sha256']==hashlib.sha256(data).hexdigest()
+    assert manifest['vicefx_versions']==manifest['qssr_versions']==['01.002.001','01.003.001']
+    for header,digest in manifest['game_data_sha256'].items():
+        assert hashlib.sha256((repo/'native/one'/header).read_bytes()).hexdigest()==digest
 report={
     'result':'pass',
     'revision':'combined-'+args.revision if args.combined else 'native-with-bootstrap-fix',
@@ -91,8 +112,9 @@ report={
     'leonida_registration_path_linked':True,'leonida_tab_helper_sha256':tab_hash,
     'host_sdk_io_guarded_entries':len(guarded),'host_io_init_called_from_main':True,
     'compiled_bootstrap_direct_sdk_return':True,'single_qssr_menu_owner':args.combined,
-    'trainer_pause_queue':args.combined and args.revision=='r2',
+    'trainer_pause_queue':args.combined and args.revision in ('r2','r3','r4','r5'),
     'windows_pe_message_absent':True,
     'console_tested':False,
+    'full_0103_backend_checked':args.full_0103,
 }
 print(json.dumps(report,indent=2))
